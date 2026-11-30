@@ -188,19 +188,22 @@ export class HistoryStackManager<T> {
   /**
    * Set entry limit
    * @param limit - New limit
+   * @returns Entries dropped from the front of the stack (oldest first)
    */
-  setLimit(limit: number): void {
+  setLimit(limit: number): HistoryEntry<T>[] {
     this.limit = limit
 
     // Enforce new limit
     if (this.limit > 0 && this.entries.length > this.limit) {
       const toRemove = this.entries.length - this.limit
-      this.entries.splice(0, toRemove)
+      const dropped = this.entries.splice(0, toRemove)
       this.position -= toRemove
       if (this.position < -1) {
         this.position = -1
       }
+      return dropped
     }
+    return []
   }
 
   /**

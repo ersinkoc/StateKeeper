@@ -40,6 +40,16 @@ export class SnapshotStrategy<T> implements Strategy<T> {
     }
   }
 
+  /**
+   * Copy a state with this strategy's clone function.
+   * The kernel uses it so that states handed to callers never alias stored snapshots.
+   * @param state - State to copy
+   * @returns The copy
+   */
+  clone(state: T): T {
+    return this.cloneFunction(state)
+  }
+
   createEntry(state: T, _prevState: T, metadata?: EntryMetadata): HistoryEntry<T> {
     const entry: HistoryEntry<T> = {
       id: uid(),

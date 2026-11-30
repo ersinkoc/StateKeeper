@@ -137,11 +137,11 @@ export interface Command<T, P = unknown> {
   /** Unique name for this command */
   name: string
   /** Execute the command and return new state */
-  execute: (state: T, payload: P) => T
+  execute(state: T, payload: P): T
   /** Undo the command and return previous state */
-  undo: (state: T, payload: P, previousState?: T) => T
+  undo(state: T, payload: P, previousState?: T): T
   /** Optional custom redo (defaults to execute) */
-  redo?: (state: T, payload: P) => T
+  redo?(state: T, payload: P): T
 }
 
 // ============================================================================
@@ -339,6 +339,11 @@ export type KernelEvent<T> =
  */
 export type EventHandler<T> = (event: KernelEvent<T>) => void
 
+/**
+ * The event object delivered for one event type, e.g. `KernelEventOf<T, 'state-change'>`
+ */
+export type KernelEventOf<T, E extends EventType> = Extract<KernelEvent<T>, { type: E }>
+
 // ============================================================================
 // Plugin Types
 // ============================================================================
@@ -353,21 +358,21 @@ export type PluginType = 'core' | 'optional'
  */
 export interface PluginHooks<T> {
   /** Called before push, can modify state or return false to cancel */
-  beforePush?: (state: T, prevState: T) => T | false
+  beforePush?(state: T, prevState: T): T | false | void
   /** Called after push */
-  afterPush?: (entry: HistoryEntry<T>) => void
+  afterPush?(entry: HistoryEntry<T>): void
   /** Called before undo, return false to cancel */
-  beforeUndo?: (entry: HistoryEntry<T>) => boolean
+  beforeUndo?(entry: HistoryEntry<T>): boolean | void
   /** Called after undo */
-  afterUndo?: (state: T, entry: HistoryEntry<T>) => void
+  afterUndo?(state: T, entry: HistoryEntry<T>): void
   /** Called before redo, return false to cancel */
-  beforeRedo?: (entry: HistoryEntry<T>) => boolean
+  beforeRedo?(entry: HistoryEntry<T>): boolean | void
   /** Called after redo */
-  afterRedo?: (state: T, entry: HistoryEntry<T>) => void
+  afterRedo?(state: T, entry: HistoryEntry<T>): void
   /** Called on any state change */
-  onStateChange?: (state: T, prevState: T) => void
+  onStateChange?(state: T, prevState: T): void
   /** Called when history is cleared */
-  onClear?: () => void
+  onClear?(): void
 }
 
 /**
@@ -387,7 +392,7 @@ export interface Plugin<T = unknown> {
   /** Plugin hooks */
   hooks?: PluginHooks<T>
   /** Plugin API exposed to users */
-  api?: Record<string, unknown>
+  api?: object
 }
 
 /**
@@ -431,7 +436,7 @@ export interface KernelOptions<T> {
 /**
  * The main kernel interface
  */
-export interface Kernel<T = unknown> {
+export interface Kernel<T = unknown, S extends Strategy<T> = Strategy<T>> {
   // State management
   /** Get current state */
   getState(): T
@@ -468,7 +473,7 @@ export interface Kernel<T = unknown> {
   /** Set the current strategy */
   setStrategy(strategy: Strategy<T>): void
   /** Get the current strategy */
-  getStrategy(): Strategy<T>
+  getStrategy(): S
 
   // Plugin management
   /** Register a plugin */
@@ -484,9 +489,9 @@ export interface Kernel<T = unknown> {
   /** Emit an event */
   emit(event: KernelEvent<T>): void
   /** Subscribe to an event type */
-  on(eventType: EventType, handler: EventHandler<T>): Unsubscribe
+  on<E extends EventType>(eventType: E, handler: (event: KernelEventOf<T, E>) => void): Unsubscribe
   /** Unsubscribe from an event type */
-  off(eventType: EventType, handler: EventHandler<T>): void
+  off<E extends EventType>(eventType: E, handler: (event: KernelEventOf<T, E>) => void): void
 
   // Configuration
   /** Update configuration */

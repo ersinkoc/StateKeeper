@@ -8,6 +8,8 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   return deepEqualWithCircularCheck(a, b, new WeakMap(), new WeakMap())
 }
 
+const BUILTINS = [Date, RegExp, Map, Set, ArrayBuffer] as const
+
 /**
  * Deep equal with circular reference detection
  */
@@ -43,15 +45,22 @@ function deepEqualWithCircularCheck(
   }
 
   // Check for circular references
-  if (seenA.has(a as object)) {
-    return seenA.get(a as object) === b
+  if (seenA.has(a)) {
+    return seenA.get(a) === b
   }
-  if (seenB.has(b as object)) {
-    return seenB.get(b as object) === a
+  if (seenB.has(b)) {
+    return seenB.get(b) === a
   }
 
-  seenA.set(a as object, b as object)
-  seenB.set(b as object, a as object)
+  seenA.set(a, b)
+  seenB.set(b, a)
+
+  // Built-ins compare by their internal data, so a Date never equals a plain object
+  // (both have no own enumerable keys).
+  for (const Ctor of BUILTINS) {
+    if (a instanceof Ctor !== b instanceof Ctor) return false
+  }
+  if (ArrayBuffer.isView(a) !== ArrayBuffer.isView(b)) return false
 
   // Handle Date
   if (a instanceof Date && b instanceof Date) {
@@ -136,8 +145,8 @@ function deepEqualWithCircularCheck(
   }
 
   // Handle plain objects
-  const keysA = Object.keys(a as object)
-  const keysB = Object.keys(b as object)
+  const keysA = Object.keys(a)
+  const keysB = Object.keys(b)
 
   if (keysA.length !== keysB.length) {
     return false

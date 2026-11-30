@@ -17,6 +17,12 @@ export class CommandStrategy<T> implements Strategy<T> {
   readonly name = 'command' as const
   private commands: Map<string, Command<T, unknown>> = new Map()
   private storeInitialState: boolean
+  private pending: {
+    name: string
+    payload: unknown
+    prevState: T
+    result: T
+  } | null = null
 
   constructor(options: CommandStrategyOptions = {}) {
     this.storeInitialState = options.storeInitialState ?? true
@@ -26,8 +32,8 @@ export class CommandStrategy<T> implements Strategy<T> {
    * Register a command
    * @param command - Command to register
    */
-  registerCommand(command: Command<T, unknown>): void {
-    this.commands.set(command.name, command)
+  registerCommand<P>(command: Command<T, P>): void {
+    this.commands.set(command.name, command as Command<T, unknown>)
   }
 
   /**
@@ -48,20 +54,52 @@ export class CommandStrategy<T> implements Strategy<T> {
   }
 
   /**
-   * Execute a command and create history entry
+   * Execute a command against a state.
+   *
+   * The result is remembered: when that exact state object is then passed to
+   * `history.push()`, the history entry records the command and its payload (so redo
+   * replays the command) instead of a plain state snapshot.
+   *
    * @param command - Command to execute
    * @param payload - Command payload
    * @param currentState - Current state
    * @returns New state
    */
   execute<P>(command: Command<T, P>, payload: P, currentState: T): T {
-    return command.execute(currentState, payload)
+    const result = command.execute(currentState, payload)
+    if (!this.commands.has(command.name)) {
+      this.registerCommand(command)
+    }
+    this.pending = { name: command.name, payload, prevState: currentState, result }
+    return result
   }
 
-  createEntry(_state: T, _prevState: T, _metadata?: EntryMetadata): HistoryEntry<T> {
-    // This method is not used for command strategy
-    // Commands are created via executeCommand
-    throw new Error('Use executeCommand to create command entries')
+  /**
+   * Create a history entry for a pushed state.
+   *
+   * If `state` is the result of the most recent `execute()` call, a command entry is
+   * created. Any other state is recorded as a snapshot entry, which redo restores as-is.
+   */
+  createEntry(state: T, prevState: T, metadata?: EntryMetadata): HistoryEntry<T> {
+    const pending = this.pending
+    this.pending = null
+
+    if (pending && pending.result === state && pending.prevState === prevState) {
+      const command = this.commands.get(pending.name)
+      if (command) {
+        return this.createCommandEntry(command, pending.payload, state, prevState, metadata)
+      }
+    }
+
+    const entry: HistoryEntry<T> = {
+      id: uid(),
+      timestamp: Date.now(),
+      state: deepClone(state),
+    }
+    if (metadata) {
+      entry.metadata = metadata
+    }
+    return entry
   }
 
   /**
@@ -106,7 +144,11 @@ export class CommandStrategy<T> implements Strategy<T> {
 
   applyRedo(entry: HistoryEntry<T>, currentState: T): T {
     if (!entry.command) {
-      throw new Error('Entry is not a command entry')
+      if (entry.state === undefined) {
+        throw new Error('Entry is not a command entry')
+      }
+      // Snapshot entry created by pushing a state that did not come from execute()
+      return deepClone(entry.state)
     }
 
     const command = this.commands.get(entry.command.name)
@@ -114,8 +156,9 @@ export class CommandStrategy<T> implements Strategy<T> {
       throw new Error(`Command "${entry.command.name}" is not registered`)
     }
 
-    const redoFn = command.redo || command.execute
-    return redoFn(currentState, entry.command.payload)
+    return command.redo
+      ? command.redo(currentState, entry.command.payload)
+      : command.execute(currentState, entry.command.payload)
   }
 
   serialize(entry: HistoryEntry<T>): string {
@@ -123,6 +166,8 @@ export class CommandStrategy<T> implements Strategy<T> {
       id: entry.id,
       timestamp: entry.timestamp,
       command: entry.command,
+      // Snapshot entries have no command to replay, so their state must be kept.
+      state: entry.command ? undefined : entry.state,
       metadata: entry.metadata,
     })
   }
@@ -132,13 +177,14 @@ export class CommandStrategy<T> implements Strategy<T> {
       id: string
       timestamp: number
       command: HistoryEntry<T>['command']
+      state?: T
       metadata?: EntryMetadata
     }
 
     const entry: HistoryEntry<T> = {
       id: parsed.id,
       timestamp: parsed.timestamp,
-      state: undefined as unknown as T, // Will be reconstructed
+      state: parsed.state as T, // undefined for command entries: reconstructed by replay
     }
     if (parsed.command) {
       entry.command = parsed.command

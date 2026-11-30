@@ -358,9 +358,9 @@ function lzDecompress(
       c = ''
   }
 
-  dictionary[3] = c as string
-  w = c as string
-  result.push(c as string)
+  dictionary[3] = c
+  w = c
+  result.push(c)
 
   while (true) {
     if (data.index > length) {
@@ -431,8 +431,8 @@ function lzDecompress(
       numBits++
     }
 
-    if (dictionary[c as number]) {
-      entry = dictionary[c as number]!
+    if (dictionary[c]) {
+      entry = dictionary[c]!
     } else {
       if (c === dictSize) {
         entry = w + w.charAt(0)

@@ -241,9 +241,16 @@ export class PluginRegistry<T> {
    */
   clear(): void {
     // Uninstall all plugins
+    // A plugin whose uninstall() throws must not stop the others from being removed
+    // (destroy() relies on this to release every plugin).
     const pluginNames = Array.from(this.plugins.keys())
     for (const name of pluginNames) {
-      this.unregister(name)
+      try {
+        this.unregister(name)
+      } catch (error) {
+        this.plugins.delete(name)
+        console.error(`[StateKeeper] Error uninstalling plugin ${name}:`, error)
+      }
     }
   }
 }

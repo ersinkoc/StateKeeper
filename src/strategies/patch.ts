@@ -2,6 +2,7 @@ import type { Strategy, HistoryEntry, EntryMetadata, Patch } from '../types'
 import { uid } from '../utils/uid'
 import { diff } from '../utils/diff'
 import { applyPatch, createInversePatches } from '../utils/patch'
+import { deepClone } from '../utils/deep-clone'
 
 /**
  * Patch strategy options
@@ -27,7 +28,9 @@ export class PatchStrategy<T> implements Strategy<T> {
   }
 
   createEntry(state: T, prevState: T, metadata?: EntryMetadata): HistoryEntry<T> {
-    const patches = this.diffFunction(prevState, state)
+    // Patch values are copied so later mutation of the pushed state (or of a state
+    // returned after undo/redo) cannot rewrite recorded history.
+    const patches = deepClone(this.diffFunction(prevState, state))
     const inversePatches = createInversePatches(patches, prevState)
 
     const entry: HistoryEntry<T> = {

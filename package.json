@@ -1,12 +1,12 @@
 {
   "name": "@oxog/statekeeper",
-  "version": "1.0.0",
-  "description": "Zero-dependency undo/redo history manager with micro-kernel plugin architecture",
+  "version": "1.1.0",
+  "description": "Zero-dependency undo/redo history manager with snapshot, command and patch strategies, plugins, and React/Vue/Svelte bindings",
   "author": "Ersin KOÇ",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ersinkoc/StateKeeper.git"
+    "url": "git+https://github.com/ersinkoc/StateKeeper.git"
   },
   "homepage": "https://statekeeper.oxog.dev",
   "bugs": {
@@ -81,7 +81,8 @@
         "types": "./dist/svelte/index.d.cts",
         "default": "./dist/svelte/index.cjs"
       }
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -93,13 +94,16 @@
   "scripts": {
     "dev": "tsup --watch",
     "build": "tsup",
-    "test": "vitest",
-    "test:run": "vitest run",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src tests --ext .ts,.tsx",
+    "test:package": "node scripts/check-package.mjs",
+    "lint": "eslint src tests --ext .ts,.tsx --max-warnings=0",
     "lint:fix": "eslint src tests --ext .ts,.tsx --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package"
   },
   "dependencies": {},
   "devDependencies": {
@@ -124,18 +128,14 @@
     "vue": "^3.4.3"
   },
   "peerDependencies": {
-    "react": ">=17.0.0",
-    "svelte": ">=3.0.0",
-    "vue": ">=3.0.0"
+    "react": ">=18.0.0",
+    "vue": ">=3.2.0"
   },
   "peerDependenciesMeta": {
     "react": {
       "optional": true
     },
     "vue": {
-      "optional": true
-    },
-    "svelte": {
       "optional": true
     }
   },

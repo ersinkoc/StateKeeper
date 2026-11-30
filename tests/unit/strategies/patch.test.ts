@@ -15,7 +15,7 @@ describe('PatchStrategy', () => {
     })
 
     it('should create with custom diff function', () => {
-      const customDiff = <T>(prev: T, next: T): Patch[] => {
+      const customDiff = <T>(_prev: T, next: T): Patch[] => {
         return [{ op: 'replace', path: '/', value: next }]
       }
 
@@ -24,7 +24,7 @@ describe('PatchStrategy', () => {
     })
 
     it('should create with custom patch function', () => {
-      const customPatch = <T>(state: T, patches: Patch[]): T => {
+      const customPatch = <T>(state: T, _patches: Patch[]): T => {
         return state
       }
 

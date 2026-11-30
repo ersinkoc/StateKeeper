@@ -73,21 +73,17 @@ function cloneWithCircularCheck<T>(value: T, seen: WeakMap<object, unknown>): T 
     return result as T
   }
 
-  // Handle TypedArrays
+  // Handle TypedArrays (copy the viewed range only; the view may not span its buffer)
   if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
-    const TypedArrayConstructor = (value as typeof value).constructor as new (
-      buffer: ArrayBuffer
-    ) => typeof value
-    const result = new TypedArrayConstructor(
-      (value as unknown as { buffer: ArrayBuffer }).buffer.slice(0)
-    )
+    const TypedArrayConstructor = value.constructor as new (source: typeof value) => typeof value
+    const result = new TypedArrayConstructor(value)
     seen.set(value as object, result)
-    return result as T
+    return result
   }
 
   // Handle DataView
   if (value instanceof DataView) {
-    const result = new DataView(value.buffer.slice(0))
+    const result = new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
     seen.set(value as object, result)
     return result as T
   }
@@ -104,7 +100,7 @@ function cloneWithCircularCheck<T>(value: T, seen: WeakMap<object, unknown>): T 
 
   // Handle plain objects
   if (typeof value === 'object') {
-    const result: Record<string, unknown> = Object.create(Object.getPrototypeOf(value) as object)
+    const result = Object.create(Object.getPrototypeOf(value) as object) as Record<string, unknown>
     seen.set(value as object, result)
 
     for (const key in value) {

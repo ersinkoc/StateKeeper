@@ -5,6 +5,94 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-30
+
+### Fixed
+
+- **Command strategy was unusable through `createHistory()`**: `history.push()` threw
+  "Use executeCommand to create command entries", so the README example failed. Pushing the
+  result of `commandStrategy.execute()` now records a command entry (redo replays the
+  command); pushing any other state records a snapshot entry.
+- **Snapshot history could be corrupted through returned state**: after undo/redo/goTo the
+  state returned by `getState()` was the stored snapshot itself (and undoing to the start
+  returned the caller's `initialState` object), so mutating it rewrote history. These states
+  are now copies.
+- **Patch strategy aliasing**: recorded patches held references into pushed states, so
+  mutating a state after push or after undo/redo changed what redo produced. Patch values
+  are now copied.
+- **History `limit` broke undo**: once old entries were dropped, undoing to the start jumped
+  back to `initialState` (skipping the dropped changes), and the patch/command strategies
+  replayed the remaining entries on the wrong base (e.g. `['a','b']` came back as `['b']`).
+  Dropped entries are now folded into the starting point (also for `configure({ limit })`).
+- **`diff()` produced wrong patches** when an array shrank by two or more items
+  (`[1,2,3,4] -> [1,2]` applied as `[1,2,4]`), and reported "no change" for `Date`, `Map`,
+  `Set`, `RegExp` and typed-array values, so the patch strategy silently lost those updates.
+  It also treated inherited members such as `toString` as existing keys.
+- **`deepEqual()`** considered a `Date`, `Map`, `Set`, `RegExp` or typed array equal to `{}`.
+- **Prototype pollution in `applyPatch()`**: a patch path such as `/__proto__/polluted`
+  modified `Object.prototype`. Paths through `__proto__`, `constructor` or `prototype` are
+  now rejected, and a `__proto__` data key is stored as an own property.
+- **`applyPatch()` / patch strategy were quadratic**: every operation deep-cloned the whole
+  state; pushing a 4,000-item array took ~4 s. The state is now cloned once (~20 ms).
+- **Invalid array indices** in patches (`/items/foo`) removed or replaced index 0; they now
+  throw, as do out-of-range indices.
+- **Event delivery**: a handler subscribed during an event received that same event (a
+  handler that re-subscribed itself never stopped being called), and events from an
+  operation started inside a handler arrived out of order, so the last `state-change` a
+  subscriber saw could differ from `getState()`. Events are now delivered from a snapshot of
+  the subscribers and queued in operation order.
+- **`goTo()`** accepted `NaN`, fractions and `Infinity`, leaving the position as `NaN`
+  (undo/redo then stopped working). Invalid positions now return `null`.
+- **Patch strategy after `setState()`**: the next push was diffed against the unrecorded
+  state, so redo did not reproduce the pushed state; redo after `setState()` also mixed the
+  two. Both now use the recorded state.
+- A strategy error during undo/redo/goTo (e.g. a command that throws on replay) no longer
+  moves the position without changing the state.
+- `destroy()` now uninstalls every plugin even when one plugin's `uninstall()` throws.
+- The manual `deepClone()` fallback (used when `structuredClone` rejects a value, e.g. a state
+  containing functions) copied the whole underlying buffer for typed-array and `DataView`
+  views instead of the viewed range.
+- Types: `history.on('state-change', e => e.state)` did not compile (handlers received the
+  whole event union); `registerCommand()` rejected commands with a typed payload;
+  `defineCommand` examples could not infer the state type; plugins with an `api` typed by an
+  `interface` and hook-only `beforePush` observers were rejected.
+
+### Added
+
+- `@oxog/statekeeper/react`: `useHistory(history)` and `useHistoryState(history)`, built on
+  `useSyncExternalStore` (React 18+).
+- `@oxog/statekeeper/vue`: `useHistory(history)` returning computed refs and actions, cleaned
+  up with the owning effect scope (Vue 3.2+).
+- `@oxog/statekeeper/svelte`: `createHistoryStore(history)` implementing the Svelte store
+  contract.
+- `@oxog/statekeeper/plugins`: `keyboardShortcuts()` plugin (Ctrl/Cmd+Z, Ctrl+Y,
+  Ctrl/Cmd+Shift+Z; ignores inputs; no-op without `window`).
+  In 1.0.0 these four subpaths were exported but empty.
+- `createHistory()` overloads: `getStrategy()` is typed as `CommandStrategy<T>`,
+  `PatchStrategy<T>` or `SnapshotStrategy<T>` from the `strategy` option.
+- `KernelEventOf<T, E>` type; `SnapshotStrategy#clone()`.
+- `"./package.json"` export.
+
+### Changed
+
+- After undo/redo/goTo/clear with the snapshot strategy, `getState()` returns a copy, so it
+  is no longer `===` to the object you pushed or to `getInitialState()`.
+- When `limit` drops entries, undoing everything returns to the oldest retained state
+  instead of `initialState`. `clear()` and `getInitialState()` still use `initialState`.
+- `CommandStrategy#createEntry()` no longer throws; `applyRedo()` restores snapshot entries.
+  `execute()` registers the command if it was not registered.
+- `applyPatch()` now throws on invalid/out-of-range array indices, on `move`/`copy` without
+  `from`, and on paths through `__proto__`/`constructor`/`prototype`.
+- `Command` and `PluginHooks` members are declared as methods; `Plugin.api` is typed as
+  `object`; `beforePush`/`beforeUndo`/`beforeRedo` may return nothing.
+- Peer dependencies: `react >= 18` (was `>= 17`), `vue >= 3.2` (was `>= 3.0`), both optional;
+  `svelte` is no longer a peer dependency (the store needs no Svelte import).
+- Build: one tsup build with code splitting, so entry points share common code.
+- README: plugin list corrected (branching, persistence, compression and time-travel UI are
+  planned, not shipped); examples now compile and are run by the test suite.
+- Tooling: CI on Node 18-24 (lint, typecheck incl. tests, coverage, build, packaged-archive
+  check), manual-only publish workflow, `npm test` runs once, enforced coverage thresholds.
+
 ## [1.0.0] - 2025-12-28
 
 ### Added
@@ -75,44 +163,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## Future Roadmap
+## Roadmap (not yet implemented)
 
-### [1.1.0] - Planned
-
-#### Plugins (Optional)
-- **Branching Plugin**: Git-like branching for alternative timelines
-- **Persistence Plugin**: Save/restore to localStorage, IndexedDB, or custom storage
-- **Keyboard Shortcuts Plugin**: Built-in undo/redo shortcuts
-- **Compression Plugin**: Automatic history compression
-- **Middleware Plugin**: Intercept and transform operations
-- **Time Travel UI Plugin**: Visual debugging panel
-
-#### Framework Adapters
-- **React Adapter**: Hooks and providers
-  - `useHistory()` hook
-  - `useHistoryState()` selector hook
-  - `<HistoryProvider>` component
-- **Vue Adapter**: Composables
-  - `useHistory()` composable
-  - `provideHistory()` / `injectHistory()`
-- **Svelte Adapter**: Stores
-  - `createHistoryStore()` factory
-
-#### Documentation Website
-- Interactive examples
-- API reference
-- Strategy comparison
-- Plugin documentation
-- Framework integration guides
-- Playground with live editor
-
-### [1.2.0] - Planned
+- Plugins: branching, persistence (localStorage / IndexedDB / custom storage), compression,
+  middleware, time-travel UI
 - Group operations (batch multiple changes)
-- Enhanced metadata support
-- Advanced compression algorithms
-- Performance profiling tools
 - DevTools integration
 
 ---
 
+[1.1.0]: https://github.com/ersinkoc/StateKeeper/releases/tag/v1.1.0
 [1.0.0]: https://github.com/ersinkoc/StateKeeper/releases/tag/v1.0.0

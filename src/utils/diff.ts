@@ -31,6 +31,13 @@ export function diff<T>(prev: T, next: T, path = ''): Patch[] {
     return diffArrays(prev, next, path)
   }
 
+  // Values whose content is not held in own enumerable keys (Date, Map, Set, RegExp,
+  // typed arrays, ...) or whose prototypes differ are replaced as a whole; diffing their
+  // keys would report "no change" and lose the update.
+  if (!isKeyDiffable(prev) || !isKeyDiffable(next) || !sameProto(prev, next)) {
+    return [{ op: 'replace', path: path || '/', value: next }]
+  }
+
   // Handle objects
   if (typeof prev === 'object' && typeof next === 'object') {
     return diffObjects(
@@ -50,11 +57,10 @@ export function diff<T>(prev: T, next: T, path = ''): Patch[] {
 function diffArrays(prev: unknown[], next: unknown[], path: string): Patch[] {
   const patches: Patch[] = []
 
-  // Remove items from the end first (to maintain indices)
-  if (prev.length > next.length) {
-    for (let i = prev.length - 1; i >= next.length; i--) {
-      patches.unshift({ op: 'remove', path: `${path}/${i}` })
-    }
+  // Remove surplus items from the end, highest index first, so every remove targets an
+  // index that still exists when it is applied.
+  for (let i = prev.length - 1; i >= next.length; i--) {
+    patches.push({ op: 'remove', path: `${path}/${i}` })
   }
 
   // Compare existing items
@@ -62,7 +68,7 @@ function diffArrays(prev: unknown[], next: unknown[], path: string): Patch[] {
   for (let i = 0; i < minLength; i++) {
     const itemPath = `${path}/${i}`
     const itemPatches = diff(prev[i], next[i], itemPath)
-    patches.push(...itemPatches)
+    for (const p of itemPatches) patches.push(p)
   }
 
   // Add new items
@@ -90,8 +96,9 @@ function diffObjects(
 
   for (const key of allKeys) {
     const keyPath = `${path}/${escapeKey(key)}`
-    const hasPrev = key in prev
-    const hasNext = key in next
+    // Own keys only: inherited members such as `toString` are not part of the data.
+    const hasPrev = Object.prototype.hasOwnProperty.call(prev, key)
+    const hasNext = Object.prototype.hasOwnProperty.call(next, key)
 
     if (!hasPrev && hasNext) {
       // Added
@@ -102,11 +109,27 @@ function diffObjects(
     } else if (hasPrev && hasNext) {
       // Potentially modified
       const nestedPatches = diff(prev[key], next[key], keyPath)
-      patches.push(...nestedPatches)
+      for (const p of nestedPatches) patches.push(p)
     }
   }
 
   return patches
+}
+
+function isKeyDiffable(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  return !(
+    value instanceof Date ||
+    value instanceof RegExp ||
+    value instanceof Map ||
+    value instanceof Set ||
+    value instanceof ArrayBuffer ||
+    ArrayBuffer.isView(value)
+  )
+}
+
+function sameProto(a: unknown, b: unknown): boolean {
+  return Object.getPrototypeOf(a) === Object.getPrototypeOf(b)
 }
 
 /**

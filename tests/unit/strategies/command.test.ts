@@ -16,18 +16,39 @@ describe('CommandStrategy', () => {
       expect(strategy.name).toBe('command')
     })
 
-    it('should throw error when createEntry is called', () => {
+    it('records a pushed state that did not come from execute() as a snapshot entry', () => {
       const strategy = new CommandStrategy<Counter>()
-      expect(() => {
-        strategy.createEntry({ count: 1 }, { count: 0 })
-      }).toThrow('Use executeCommand to create command entries')
+      const state = { count: 1 }
+      const entry = strategy.createEntry(state, { count: 0 })
+
+      expect(entry.command).toBeUndefined()
+      expect(entry.state).toEqual({ count: 1 })
+      expect(entry.state).not.toBe(state)
+    })
+
+    it('records the result of execute() as a command entry', () => {
+      const strategy = new CommandStrategy<Counter>()
+      const add = defineCommand<Counter, number>({
+        name: 'add',
+        execute: (s, n) => ({ count: s.count + n }),
+        undo: (s, n) => ({ count: s.count - n }),
+      })
+      const prev = { count: 0 }
+      const next = strategy.execute(add, 3, prev)
+      const entry = strategy.createEntry(next, prev)
+
+      expect(entry.command).toEqual({ name: 'add', payload: 3, previousState: { count: 0 } })
+      // execute() registers the command so the entry can be replayed
+      expect(strategy.getCommand('add')).toBe(add)
+      // The pending execution is consumed by the first push
+      expect(strategy.createEntry(next, prev).command).toBeUndefined()
     })
   })
 
   describe('command registration', () => {
     it('should register a command', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -40,7 +61,7 @@ describe('CommandStrategy', () => {
 
     it('should get registered command', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -60,7 +81,7 @@ describe('CommandStrategy', () => {
   describe('command execution', () => {
     it('should execute a command', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -73,7 +94,7 @@ describe('CommandStrategy', () => {
 
     it('should create command entry', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -97,7 +118,7 @@ describe('CommandStrategy', () => {
 
     it('should create command entry with metadata', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -117,7 +138,7 @@ describe('CommandStrategy', () => {
 
     it('should store initial state when option is enabled', () => {
       const strategy = new CommandStrategy<Counter>({ storeInitialState: true })
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -138,7 +159,7 @@ describe('CommandStrategy', () => {
   describe('undo/redo', () => {
     it('should undo a command', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -153,7 +174,7 @@ describe('CommandStrategy', () => {
 
     it('should redo a command', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -168,7 +189,7 @@ describe('CommandStrategy', () => {
 
     it('should use custom redo function if provided', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -191,9 +212,16 @@ describe('CommandStrategy', () => {
       )
     })
 
-    it('should throw error when redoing non-command entry', () => {
+    it('should restore the stored state when redoing a snapshot entry', () => {
       const strategy = new CommandStrategy<Counter>()
-      const entry: any = { id: '1', timestamp: Date.now(), state: { count: 0 } }
+      const entry: any = { id: '1', timestamp: Date.now(), state: { count: 7 } }
+
+      expect(strategy.applyRedo(entry, { count: 0 })).toEqual({ count: 7 })
+    })
+
+    it('should throw when redoing an entry with neither command nor state', () => {
+      const strategy = new CommandStrategy<Counter>()
+      const entry: any = { id: '1', timestamp: Date.now(), state: undefined }
 
       expect(() => strategy.applyRedo(entry, { count: 0 })).toThrow(
         'Entry is not a command entry'
@@ -232,7 +260,7 @@ describe('CommandStrategy', () => {
   describe('serialization', () => {
     it('should serialize command entry', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -283,7 +311,7 @@ describe('CommandStrategy', () => {
 
   describe('defineCommand helper', () => {
     it('should create command definition', () => {
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -295,7 +323,7 @@ describe('CommandStrategy', () => {
     })
 
     it('should create command with redo', () => {
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),
@@ -309,7 +337,7 @@ describe('CommandStrategy', () => {
   describe('execute method', () => {
     it('should execute command with execute method', () => {
       const strategy = new CommandStrategy<Counter>()
-      const increment = defineCommand({
+      const increment = defineCommand<Counter, number>({
         name: 'increment',
         execute: (state, amount: number) => ({ count: state.count + amount }),
         undo: (state, amount: number) => ({ count: state.count - amount }),

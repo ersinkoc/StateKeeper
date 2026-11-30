@@ -51,15 +51,17 @@ export class EventBus<T> {
     const handlers = this.handlers.get(event.type)
     if (!handlers) return
 
-    // Execute all handlers
-    handlers.forEach((handler) => {
+    // Iterate over a snapshot: handlers subscribed while this event is being delivered
+    // only receive later events. Handlers unsubscribed meanwhile are skipped.
+    for (const handler of Array.from(handlers)) {
+      if (!handlers.has(handler)) continue
       try {
         handler(event)
       } catch (error) {
         // Log error but don't stop other handlers
         console.error(`[StateKeeper] Error in event handler for ${event.type}:`, error)
       }
-    })
+    }
   }
 
   /**

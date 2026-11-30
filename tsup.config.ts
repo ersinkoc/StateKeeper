@@ -1,63 +1,21 @@
 import { defineConfig } from 'tsup'
 
-export default defineConfig([
-  // Main entry
-  {
-    entry: ['src/index.ts'],
-    format: ['esm', 'cjs'],
-    dts: true,
-    clean: true,
-    sourcemap: true,
-    splitting: false,
-    treeshake: true,
-    minify: false,
-    external: ['react', 'react-dom', 'vue', 'svelte'],
+export default defineConfig({
+  entry: {
+    index: 'src/index.ts',
+    'plugins/index': 'src/plugins/index.ts',
+    'react/index': 'src/adapters/react/index.ts',
+    'vue/index': 'src/adapters/vue/index.ts',
+    'svelte/index': 'src/adapters/svelte/index.ts',
   },
-  // Plugins entry
-  {
-    entry: ['src/plugins/index.ts'],
-    outDir: 'dist/plugins',
-    format: ['esm', 'cjs'],
-    dts: true,
-    sourcemap: true,
-    splitting: false,
-    treeshake: true,
-    external: ['react', 'react-dom', 'vue', 'svelte'],
-  },
-  // React adapter
-  {
-    entry: ['src/adapters/react/index.ts'],
-    outDir: 'dist/react',
-    format: ['esm', 'cjs'],
-    dts: true,
-    sourcemap: true,
-    splitting: false,
-    treeshake: true,
-    external: ['react', 'react-dom'],
-    esbuildOptions(options) {
-      options.jsx = 'automatic'
-    },
-  },
-  // Vue adapter
-  {
-    entry: ['src/adapters/vue/index.ts'],
-    outDir: 'dist/vue',
-    format: ['esm', 'cjs'],
-    dts: true,
-    sourcemap: true,
-    splitting: false,
-    treeshake: true,
-    external: ['vue'],
-  },
-  // Svelte adapter
-  {
-    entry: ['src/adapters/svelte/index.ts'],
-    outDir: 'dist/svelte',
-    format: ['esm', 'cjs'],
-    dts: true,
-    sourcemap: true,
-    splitting: false,
-    treeshake: true,
-    external: ['svelte', 'svelte/store'],
-  },
-])
+  format: ['esm', 'cjs'],
+  dts: true,
+  clean: true,
+  sourcemap: true,
+  // Entries share one copy of common code (utils, adapter helpers) instead of bundling
+  // their own, so module state and instanceof checks agree across subpath imports.
+  splitting: true,
+  treeshake: true,
+  minify: false,
+  external: ['react', 'react-dom', 'vue', 'svelte', 'svelte/store'],
+})

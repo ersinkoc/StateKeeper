@@ -12,15 +12,18 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'src/**/*.d.ts',
-        'src/**/index.ts',
         'src/types.ts',
-        'src/utils/deep-clone.ts', // Uses structuredClone, fallback not testable
+        // Re-export barrels only (src/index.ts and the adapter/plugin entries are covered)
+        'src/kernel/index.ts',
+        'src/strategies/index.ts',
+        'src/utils/index.ts',
+        'src/plugins/index.ts',
       ],
       thresholds: {
-        statements: 80,
-        branches: 80,
-        functions: 80,
-        lines: 80,
+        statements: 93,
+        branches: 88,
+        functions: 95,
+        lines: 93,
       },
     },
   },

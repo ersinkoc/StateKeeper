@@ -6,32 +6,43 @@ import type {
   PluginInfo,
   Strategy,
   HistoryStack,
+  HistoryEntry,
   EntryMetadata,
   EventType,
   EventHandler,
   KernelEvent,
+  KernelEventOf,
   Unsubscribe,
 } from '../types'
 import { EventBus } from './event-bus'
 import { PluginRegistry } from './plugin-registry'
 import { HistoryStackManager } from './history-stack'
+import { SnapshotStrategy } from '../strategies/snapshot'
 
 /**
  * StateKeeper Kernel - Core history manager
  */
-export class StateKeeperKernel<T> implements Kernel<T> {
+export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implements Kernel<T, S> {
   private state: T
   private initialState: T
+  /** State at position -1: the initial state, advanced past entries dropped by the limit */
+  private baseState: T
+  /** True after setState(): the current state is not the one recorded at the position */
+  private detached = false
   private historyStack: HistoryStackManager<T>
   private strategy: Strategy<T>
   private eventBus: EventBus<T>
   private pluginRegistry: PluginRegistry<T>
   private options: KernelOptions<T>
   private destroyed = false
+  /** Events waiting to be delivered; see dispatch() */
+  private eventQueue: KernelEvent<T>[] = []
+  private dispatching = false
 
-  constructor(strategy: Strategy<T>, options: KernelOptions<T>) {
+  constructor(strategy: S, options: KernelOptions<T>) {
     this.initialState = options.initialState
     this.state = options.initialState
+    this.baseState = options.initialState
     this.strategy = strategy
     this.options = options
 
@@ -61,8 +72,9 @@ export class StateKeeperKernel<T> implements Kernel<T> {
     this.checkDestroyed()
     const prevState = this.state
     this.state = state
+    this.detached = true
 
-    this.emit({
+    this.dispatch({
       type: 'state-change',
       state,
       prevState,
@@ -92,44 +104,42 @@ export class StateKeeperKernel<T> implements Kernel<T> {
       return // Cancelled by plugin
     }
 
-    // Create history entry
-    const entry = this.strategy.createEntry(modifiedState, prevState, metadata)
+    // Create history entry. After setState() the current state is not part of the
+    // recorded history; diff-based strategies must diff against the recorded state so
+    // that redo reproduces exactly the pushed state.
+    const recordedPrev =
+      this.detached && this.strategy.name === 'patch'
+        ? this.stateAt(this.historyStack.getPosition())
+        : prevState
+    const entry = this.strategy.createEntry(modifiedState, recordedPrev, metadata)
 
     // Push to stack
     const droppedEntry = this.historyStack.push(entry)
+    if (droppedEntry) {
+      this.rebase([droppedEntry])
+    }
 
     // Update current state
     this.state = modifiedState
+    this.detached = false
 
-    // Emit events
-    this.emit({
-      type: 'push',
-      entry,
-      state: modifiedState,
-      prevState,
-      timestamp: Date.now(),
-    })
-
-    this.emit({
-      type: 'state-change',
-      state: modifiedState,
-      prevState,
-      source: 'push',
-      timestamp: Date.now(),
-    })
-
-    // Execute afterPush hooks
-    this.pluginRegistry.executeAfterPush(entry)
-
-    // Emit limit-reached if entry was dropped
+    const timestamp = Date.now()
+    const events: KernelEvent<T>[] = [
+      { type: 'push', entry, state: modifiedState, prevState, timestamp },
+      { type: 'state-change', state: modifiedState, prevState, source: 'push', timestamp },
+    ]
     if (droppedEntry) {
-      this.emit({
+      events.push({
         type: 'limit-reached',
         limit: this.historyStack.getLimit(),
         droppedEntry,
-        timestamp: Date.now(),
+        timestamp,
       })
     }
+    this.dispatch(...events)
+
+    // Execute afterPush hooks
+    this.pluginRegistry.executeAfterPush(entry)
 
     // Execute onStateChange hooks
     this.pluginRegistry.executeOnStateChange(modifiedState, prevState)
@@ -150,29 +160,24 @@ export class StateKeeperKernel<T> implements Kernel<T> {
       return null // Cancelled by plugin
     }
 
-    // Apply undo
+    // Compute the target state first so a failing strategy leaves history untouched
+    const newState = this.stateAt(this.historyStack.getPosition() - 1)
     this.historyStack.undo()
-    const newPosition = this.historyStack.getPosition()
-    const newState = newPosition === -1 ? this.initialState : this.reconstructState(newPosition)
     this.state = newState
+    this.detached = false
 
-    // Emit events
-    this.emit({
-      type: 'undo',
-      entry,
-      state: newState,
-      prevState,
-      position: this.historyStack.getPosition(),
-      timestamp: Date.now(),
-    })
-
-    this.emit({
-      type: 'state-change',
-      state: newState,
-      prevState,
-      source: 'undo',
-      timestamp: Date.now(),
-    })
+    const timestamp = Date.now()
+    this.dispatch(
+      {
+        type: 'undo',
+        entry,
+        state: newState,
+        prevState,
+        position: this.historyStack.getPosition(),
+        timestamp,
+      },
+      { type: 'state-change', state: newState, prevState, source: 'undo', timestamp }
+    )
 
     // Execute afterUndo hooks
     this.pluginRegistry.executeAfterUndo(newState, entry)
@@ -199,28 +204,26 @@ export class StateKeeperKernel<T> implements Kernel<T> {
       return null // Cancelled by plugin
     }
 
-    // Apply redo
+    // Apply redo on top of the recorded state (not a state set with setState()), and
+    // compute it before moving so a failing strategy leaves history untouched
+    const base = this.detached ? this.stateAt(this.historyStack.getPosition()) : prevState
+    const newState = this.strategy.applyRedo(nextEntry, base)
     this.historyStack.redo()
-    const newState = this.strategy.applyRedo(nextEntry, prevState)
     this.state = newState
+    this.detached = false
 
-    // Emit events
-    this.emit({
-      type: 'redo',
-      entry: nextEntry,
-      state: newState,
-      prevState,
-      position: this.historyStack.getPosition(),
-      timestamp: Date.now(),
-    })
-
-    this.emit({
-      type: 'state-change',
-      state: newState,
-      prevState,
-      source: 'redo',
-      timestamp: Date.now(),
-    })
+    const timestamp = Date.now()
+    this.dispatch(
+      {
+        type: 'redo',
+        entry: nextEntry,
+        state: newState,
+        prevState,
+        position: this.historyStack.getPosition(),
+        timestamp,
+      },
+      { type: 'state-change', state: newState, prevState, source: 'redo', timestamp }
+    )
 
     // Execute afterRedo hooks
     this.pluginRegistry.executeAfterRedo(newState, nextEntry)
@@ -268,24 +271,18 @@ export class StateKeeperKernel<T> implements Kernel<T> {
 
     // Clear history
     this.historyStack.clear()
+    this.baseState = this.initialState
 
     // Reset to initial state
     const prevState = this.state
-    this.state = this.initialState
+    this.state = this.stateAt(-1)
+    this.detached = false
 
-    // Emit events
-    this.emit({
-      type: 'clear',
-      timestamp: Date.now(),
-    })
-
-    this.emit({
-      type: 'state-change',
-      state: this.state,
-      prevState,
-      source: 'clear',
-      timestamp: Date.now(),
-    })
+    const timestamp = Date.now()
+    this.dispatch(
+      { type: 'clear', timestamp },
+      { type: 'state-change', state: this.state, prevState, source: 'clear', timestamp }
+    )
 
     // Execute onStateChange hooks
     this.pluginRegistry.executeOnStateChange(this.state, prevState)
@@ -294,23 +291,21 @@ export class StateKeeperKernel<T> implements Kernel<T> {
   goTo(position: number): T | null {
     this.checkDestroyed()
 
-    const entry = this.historyStack.goTo(position)
-    if (!entry && position !== -1) {
+    if (
+      !Number.isInteger(position) ||
+      position < -1 ||
+      position >= this.historyStack.getLength()
+    ) {
       return null
     }
 
     const prevState = this.state
+    const newState = this.stateAt(position)
+    this.historyStack.goTo(position)
+    this.state = newState
+    this.detached = false
 
-    // If position is -1, go to initial state
-    if (position === -1) {
-      this.state = this.initialState
-    } else {
-      // Reconstruct state up to this position
-      this.state = this.reconstructState(position)
-    }
-
-    // Emit event
-    this.emit({
+    this.dispatch({
       type: 'state-change',
       state: this.state,
       prevState,
@@ -325,24 +320,42 @@ export class StateKeeperKernel<T> implements Kernel<T> {
   }
 
   /**
-   * Reconstruct state at a specific position
+   * Reconstruct the recorded state at a position (-1 = before the first entry).
+   * Snapshot states are returned as copies so callers cannot mutate stored history.
    */
-  private reconstructState(position: number): T {
-    // For snapshot strategy, just return the state at that position
-    if (this.strategy.name === 'snapshot') {
+  private stateAt(position: number): T {
+    const strategy = this.strategy
+
+    if (position < 0) {
+      return strategy instanceof SnapshotStrategy
+        ? (strategy as SnapshotStrategy<T>).clone(this.baseState)
+        : this.baseState
+    }
+
+    if (strategy.name === 'snapshot') {
       const entry = this.historyStack.getAt(position)
-      return entry ? entry.state : this.initialState
+      return entry ? strategy.applyRedo(entry, this.baseState) : this.baseState
     }
 
     // For command/patch strategies, replay all entries up to position
-    let state = this.initialState
+    let state = this.baseState
     for (let i = 0; i <= position; i++) {
       const entry = this.historyStack.getAt(i)
       if (entry) {
-        state = this.strategy.applyRedo(entry, state)
+        state = strategy.applyRedo(entry, state)
       }
     }
     return state
+  }
+
+  /**
+   * Fold entries dropped from the front of the stack into the base state, so undoing
+   * to the oldest retained position restores the state those entries produced.
+   */
+  private rebase(dropped: HistoryEntry<T>[]): void {
+    for (const entry of dropped) {
+      this.baseState = this.strategy.applyRedo(entry, this.baseState)
+    }
   }
 
   // ============================================================================
@@ -354,9 +367,9 @@ export class StateKeeperKernel<T> implements Kernel<T> {
     this.strategy = strategy
   }
 
-  getStrategy(): Strategy<T> {
+  getStrategy(): S {
     this.checkDestroyed()
-    return this.strategy
+    return this.strategy as S
   }
 
   // ============================================================================
@@ -389,17 +402,39 @@ export class StateKeeperKernel<T> implements Kernel<T> {
 
   emit(event: KernelEvent<T>): void {
     if (this.destroyed) return
-    this.eventBus.emit(event)
+    this.dispatch(event)
   }
 
-  on(eventType: EventType, handler: EventHandler<T>): Unsubscribe {
+  on<E extends EventType>(eventType: E, handler: (event: KernelEventOf<T, E>) => void): Unsubscribe {
     this.checkDestroyed()
-    return this.eventBus.on(eventType, handler)
+    return this.eventBus.on(eventType, handler as EventHandler<T>)
   }
 
-  off(eventType: EventType, handler: EventHandler<T>): void {
+  off<E extends EventType>(eventType: E, handler: (event: KernelEventOf<T, E>) => void): void {
     this.checkDestroyed()
-    this.eventBus.off(eventType, handler)
+    this.eventBus.off(eventType, handler as EventHandler<T>)
+  }
+
+  /**
+   * Deliver events in order. Events produced while handlers are running (for example a
+   * handler that calls push()) are queued and delivered after the current ones, so
+   * subscribers always see operations in the order they happened and the last
+   * state-change they receive matches getState().
+   */
+  private dispatch(...events: KernelEvent<T>[]): void {
+    for (const event of events) this.eventQueue.push(event)
+    if (this.dispatching) return
+
+    this.dispatching = true
+    try {
+      let event: KernelEvent<T> | undefined
+      while ((event = this.eventQueue.shift()) !== undefined) {
+        this.eventBus.emit(event)
+      }
+    } finally {
+      this.dispatching = false
+      this.eventQueue.length = 0
+    }
   }
 
   // ============================================================================
@@ -411,7 +446,7 @@ export class StateKeeperKernel<T> implements Kernel<T> {
 
     if (options.limit !== undefined) {
       this.options.limit = options.limit
-      this.historyStack.setLimit(options.limit)
+      this.rebase(this.historyStack.setLimit(options.limit))
     }
 
     if (options.strategy !== undefined) {
@@ -435,11 +470,14 @@ export class StateKeeperKernel<T> implements Kernel<T> {
   destroy(): void {
     if (this.destroyed) return
 
-    // Emit destroy event
-    this.emit({
-      type: 'destroy',
-      timestamp: Date.now(),
-    })
+    // Emit destroy event. When destroy() runs inside an event handler, deliver it right
+    // away: queued events would otherwise reach an already-cleared bus.
+    const destroyEvent: KernelEvent<T> = { type: 'destroy', timestamp: Date.now() }
+    if (this.dispatching) {
+      this.eventBus.emit(destroyEvent)
+    } else {
+      this.dispatch(destroyEvent)
+    }
 
     // Unregister all plugins
     this.pluginRegistry.clear()

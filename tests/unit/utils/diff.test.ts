@@ -56,7 +56,7 @@ describe('diff', () => {
   })
 
   it('should handle type changes', () => {
-    const patches = diff('hello', 42)
+    const patches = diff<unknown>('hello', 42)
     expect(patches).toEqual([{ op: 'replace', path: '/', value: 42 }])
   })
 })
