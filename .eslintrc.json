@@ -9,8 +9,7 @@
     },
     "project": [
       "./tsconfig.test.json"
-    ],
-    "tsconfigRootDir": "."
+    ]
   },
   "plugins": [
     "@typescript-eslint",

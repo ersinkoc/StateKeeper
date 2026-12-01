@@ -27,7 +27,7 @@ export function deepClone<T>(value: T): T {
 function cloneWithCircularCheck<T>(value: T, seen: WeakMap<object, unknown>): T {
   // Check for circular reference
   if (typeof value === 'object' && value !== null) {
-    const cached = seen.get(value as object)
+    const cached = seen.get(value)
     if (cached !== undefined) {
       return cached as T
     }
@@ -42,7 +42,7 @@ function cloneWithCircularCheck<T>(value: T, seen: WeakMap<object, unknown>): T 
   if (value instanceof RegExp) {
     const flags = value.flags
     const result = new RegExp(value.source, flags) as T
-    seen.set(value as object, result)
+    seen.set(value, result)
     return result
   }
 
@@ -69,7 +69,7 @@ function cloneWithCircularCheck<T>(value: T, seen: WeakMap<object, unknown>): T 
   // Handle ArrayBuffer
   if (value instanceof ArrayBuffer) {
     const result = value.slice(0)
-    seen.set(value as object, result)
+    seen.set(value, result)
     return result as T
   }
 
@@ -77,14 +77,14 @@ function cloneWithCircularCheck<T>(value: T, seen: WeakMap<object, unknown>): T 
   if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
     const TypedArrayConstructor = value.constructor as new (source: typeof value) => typeof value
     const result = new TypedArrayConstructor(value)
-    seen.set(value as object, result)
+    seen.set(value, result)
     return result
   }
 
   // Handle DataView
   if (value instanceof DataView) {
     const result = new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
-    seen.set(value as object, result)
+    seen.set(value, result)
     return result as T
   }
 

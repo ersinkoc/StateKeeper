@@ -33,7 +33,7 @@ export class CommandStrategy<T> implements Strategy<T> {
    * @param command - Command to register
    */
   registerCommand<P>(command: Command<T, P>): void {
-    this.commands.set(command.name, command as Command<T, unknown>)
+    this.commands.set(command.name, command)
   }
 
   /**
