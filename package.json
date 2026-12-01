@@ -84,6 +84,22 @@
     },
     "./package.json": "./package.json"
   },
+  "typesVersions": {
+    "*": {
+      "plugins": [
+        "./dist/plugins/index.d.ts"
+      ],
+      "react": [
+        "./dist/react/index.d.ts"
+      ],
+      "vue": [
+        "./dist/vue/index.d.ts"
+      ],
+      "svelte": [
+        "./dist/svelte/index.d.ts"
+      ]
+    }
+  },
   "files": [
     "dist",
     "README.md",
@@ -98,8 +114,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:package": "node scripts/check-package.mjs",
-    "lint": "eslint src tests --ext .ts,.tsx --max-warnings=0",
-    "lint:fix": "eslint src tests --ext .ts,.tsx --fix",
+    "lint": "eslint src tests --max-warnings=0",
+    "lint:fix": "eslint src tests --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "check": "npm run lint && npm run typecheck && npm run test:coverage",
@@ -107,23 +123,25 @@
   },
   "dependencies": {},
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@eslint/js": "^10.0.0",
     "@testing-library/react": "^14.1.2",
     "@types/node": "^20.10.6",
     "@types/react": "^18.2.46",
     "@types/react-dom": "^18.2.18",
-    "@typescript-eslint/eslint-plugin": "^8.74.0",
-    "@typescript-eslint/parser": "^8.74.0",
     "@vitest/coverage-v8": "^4.1.12",
-    "eslint": "^8.57.1",
-    "eslint-config-prettier": "^9.1.0",
-    "eslint-plugin-react-hooks": "^4.6.0",
+    "eslint": "^10.0.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.0.0",
     "happy-dom": "^21.0.4",
     "prettier": "^3.1.1",
+    "publint": "^0.3.25",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "svelte": "^4.2.8",
-    "tsup": "^8.0.1",
-    "typescript": "^5.3.3",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.12",
     "vue": "^3.4.3"
   },
@@ -140,6 +158,6 @@
     }
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18"
   }
 }

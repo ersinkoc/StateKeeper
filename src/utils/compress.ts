@@ -71,7 +71,9 @@ function lzCompress(
   let value: number
   const context_dictionary: Record<string, number> = {}
   const context_dictionaryToCreate: Record<string, boolean> = {}
+  // eslint-disable-next-line no-useless-assignment -- lz-string port kept line-for-line
   let context_c = ''
+  // eslint-disable-next-line no-useless-assignment -- lz-string port kept line-for-line
   let context_wc = ''
   let context_w = ''
   let context_enlargeIn = 2
@@ -248,6 +250,7 @@ function lzCompress(
     }
     context_enlargeIn--
     if (context_enlargeIn === 0) {
+      // eslint-disable-next-line no-useless-assignment -- lz-string port kept line-for-line
       context_enlargeIn = Math.pow(2, context_numBits)
       context_numBits++
     }
@@ -289,6 +292,7 @@ function lzDecompress(
   let enlargeIn = 4
   let dictSize = 4
   let numBits = 3
+  // eslint-disable-next-line no-useless-assignment -- lz-string port kept line-for-line
   let entry = ''
   const result: string[] = []
   let w: string

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `typesVersions` maps `@oxog/statekeeper/plugins`, `/react`, `/vue` and `/svelte` to their
+  declarations, so TypeScript with `moduleResolution: "node"` (node10) finds them too.
+- `engines.node` is written `>=18` (was `>=18.0.0`; same range).
+
+### Internal
+
+- Tooling: adopted oxog-standard (ESLint 10 flat config on the shared base with
+  typescript-eslint recommended-type-checked and eslint-plugin-react-hooks 7, shared tsconfig
+  base with the ES2020 target and stricter repo checks kept, managed CI for Node 18 to 26
+  and Trusted Publishing release workflow, packed-archive checks with publint and Are The
+  Types Wrong). The built `dist` is byte-identical.
+
 ## [1.1.0] - 2026-11-30
 
 ### Fixed
