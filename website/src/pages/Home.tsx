@@ -10,13 +10,13 @@ export function Home() {
       <section className="container mx-auto px-4 py-20 text-center">
         <div className="max-w-4xl mx-auto">
           <div className="inline-block mb-4 px-4 py-2 bg-primary/10 rounded-full text-sm font-medium text-primary">
-            Zero Dependencies • 100% TypeScript • Production Ready
+            Zero Dependencies • TypeScript • React, Vue &amp; Svelte bindings
           </div>
           <h1 className="text-5xl md:text-7xl font-bold mb-6 bg-gradient-to-r from-primary via-amber-500 to-primary bg-clip-text text-transparent">
             StateKeeper
           </h1>
           <p className="text-xl md:text-2xl text-muted-foreground mb-8">
-            Powerful undo/redo history management with micro-kernel architecture
+            Undo/redo history management with a plugin-based micro-kernel
           </p>
           <div className="flex gap-4 justify-center">
             <Button size="lg" asChild>
@@ -71,7 +71,7 @@ history.redo() // { count: 2 }`}</code>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                No runtime dependencies. Everything implemented from scratch for maximum performance.
+                No runtime dependencies. Diffing, JSON Patch and cloning are implemented in the package itself.
               </p>
             </CardContent>
           </Card>
@@ -95,7 +95,7 @@ history.redo() // { count: 2 }`}</code>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                Full TypeScript support with strict mode. Catch errors at compile time.
+                Written in strict TypeScript. getStrategy() is typed from the strategy you pick.
               </p>
             </CardContent>
           </Card>
@@ -107,7 +107,7 @@ history.redo() // { count: 2 }`}</code>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                Extend with plugins. Only bundle what you use with tree-shaking.
+                Extend with plugins and hooks. Side-effect-free ESM, so unused parts can be tree-shaken.
               </p>
             </CardContent>
           </Card>
@@ -121,24 +121,24 @@ history.redo() // { count: 2 }`}</code>
           <Card>
             <CardHeader>
               <CardTitle>Snapshot</CardTitle>
-              <CardDescription>Simple & Fast</CardDescription>
+              <CardDescription>Default &amp; Simple</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground mb-4">
-                Store complete state copies. Best for small to medium state.
+                Stores a copy of every pushed state. Undo/redo restores the stored copy.
               </p>
               <div className="text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span>Memory</span>
-                  <span className="text-amber-500">●●●○○</span>
+                  <span>Records</span>
+                  <span className="text-muted-foreground">full state copy</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Speed</span>
-                  <span className="text-green-500">●●●●●</span>
+                  <span>Undo/redo</span>
+                  <span className="text-muted-foreground">restore one copy</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Complexity</span>
-                  <span className="text-green-500">●○○○○</span>
+                  <span>Setup</span>
+                  <span className="text-green-500">none</span>
                 </div>
               </div>
             </CardContent>
@@ -147,24 +147,24 @@ history.redo() // { count: 2 }`}</code>
           <Card>
             <CardHeader>
               <CardTitle>Command</CardTitle>
-              <CardDescription>Memory Efficient</CardDescription>
+              <CardDescription>Explicit Intent</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground mb-4">
-                Store commands with undo logic. Best for complex apps.
+                Records which command ran with which payload. Commands must be deterministic.
               </p>
               <div className="text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span>Memory</span>
-                  <span className="text-green-500">●○○○○</span>
+                  <span>Records</span>
+                  <span className="text-muted-foreground">command + payload</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Speed</span>
-                  <span className="text-amber-500">●●●●○</span>
+                  <span>Undo/redo</span>
+                  <span className="text-muted-foreground">replay from start</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Complexity</span>
-                  <span className="text-amber-500">●●●○○</span>
+                  <span>Setup</span>
+                  <span className="text-amber-500">define commands</span>
                 </div>
               </div>
             </CardContent>
@@ -173,24 +173,24 @@ history.redo() // { count: 2 }`}</code>
           <Card>
             <CardHeader>
               <CardTitle>Patch</CardTitle>
-              <CardDescription>Smart Diffing</CardDescription>
+              <CardDescription>Automatic Diffing</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground mb-4">
-                Store diffs using JSON Patch (RFC 6902). Best for large state.
+                Diffs each push against the previous state and records JSON Patch (RFC 6902) operations.
               </p>
               <div className="text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span>Memory</span>
-                  <span className="text-green-500">●●○○○</span>
+                  <span>Records</span>
+                  <span className="text-muted-foreground">patches + inverse</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Speed</span>
-                  <span className="text-amber-500">●●●○○</span>
+                  <span>Undo/redo</span>
+                  <span className="text-muted-foreground">replay from start</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Complexity</span>
-                  <span className="text-amber-500">●●○○○</span>
+                  <span>Setup</span>
+                  <span className="text-green-500">none</span>
                 </div>
               </div>
             </CardContent>

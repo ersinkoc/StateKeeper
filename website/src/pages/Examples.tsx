@@ -67,17 +67,13 @@ function deleteTodo(id: string) {
   })
 }
 
-// Undo/Redo
+// Undo/Redo (both return null when there is nothing to do)
 function undo() {
-  if (history.canUndo()) {
-    history.undo()
-  }
+  history.undo()
 }
 
 function redo() {
-  if (history.canRedo()) {
-    history.redo()
-  }
+  history.redo()
 }`}</code>
             </pre>
           </Card>
@@ -86,10 +82,11 @@ function redo() {
           <Card className="p-6">
             <h2 className="text-2xl font-bold mb-4">Form with Undo/Redo</h2>
             <p className="text-muted-foreground mb-4">
-              Track form changes with patch strategy for memory efficiency
+              Track form changes with the patch strategy and the React adapter
             </p>
             <pre className="bg-muted p-4 rounded-md overflow-x-auto">
               <code>{`import { createHistory } from '@oxog/statekeeper'
+import { useHistoryState } from '@oxog/statekeeper/react'
 
 interface FormState {
   name: string
@@ -105,29 +102,21 @@ const history = createHistory<FormState>({
     age: 0,
     bio: ''
   },
-  strategy: 'patch', // Efficient for large objects
+  strategy: 'patch', // each change is recorded as a JSON Patch diff
   limit: 100
 })
 
-// Update field
-function updateField(field: keyof FormState, value: any) {
-  const current = history.getState()
+// Update one field
+function updateField<K extends keyof FormState>(field: K, value: FormState[K]) {
   history.push({
-    ...current,
+    ...history.getState(),
     [field]: value
   })
 }
 
-// Example: React integration
+// React: re-render whenever the history state changes
 function FormComponent() {
-  const [state, setState] = useState(history.getState())
-
-  useEffect(() => {
-    const unsubscribe = history.subscribe((newState) => {
-      setState(newState)
-    })
-    return unsubscribe
-  }, [])
+  const state = useHistoryState(history)
 
   return (
     <form>
@@ -137,8 +126,8 @@ function FormComponent() {
       />
       {/* More fields... */}
 
-      <button onClick={() => history.undo()}>Undo</button>
-      <button onClick={() => history.redo()}>Redo</button>
+      <button type="button" onClick={() => history.undo()}>Undo</button>
+      <button type="button" onClick={() => history.redo()}>Redo</button>
     </form>
   )
 }`}</code>
@@ -149,7 +138,7 @@ function FormComponent() {
           <Card className="p-6">
             <h2 className="text-2xl font-bold mb-4">Canvas Drawing App</h2>
             <p className="text-muted-foreground mb-4">
-              Drawing application with stroke-level undo/redo
+              Drawing application with stroke-level undo/redo: one history entry per finished stroke
             </p>
             <pre className="bg-muted p-4 rounded-md overflow-x-auto">
               <code>{`import { createHistory } from '@oxog/statekeeper'
@@ -164,10 +153,16 @@ interface DrawingState {
   strokes: Point[][]
 }
 
+const canvas = document.querySelector('canvas')!
+const ctx = canvas.getContext('2d')!
+
 const history = createHistory<DrawingState>({
   initialState: { strokes: [] },
   strategy: 'snapshot'
 })
+
+// Redraw after every push/undo/redo/goTo/clear
+history.on('state-change', () => redraw())
 
 let currentStroke: Point[] = []
 
@@ -182,33 +177,31 @@ function onMouseMove(x: number, y: number, color: string) {
   }
 }
 
+// One history entry per finished stroke
 function onMouseUp() {
   if (currentStroke.length > 0) {
     const current = history.getState()
-    history.push({
-      strokes: [...current.strokes, currentStroke]
-    })
+    const stroke = currentStroke
     currentStroke = []
+    history.push({
+      strokes: [...current.strokes, stroke]
+    })
   }
 }
 
 function redraw() {
-  const ctx = canvas.getContext('2d')
   ctx.clearRect(0, 0, canvas.width, canvas.height)
 
   // Draw completed strokes
-  const state = history.getState()
-  state.strokes.forEach(stroke => {
-    drawStroke(ctx, stroke)
-  })
+  history.getState().strokes.forEach(stroke => drawStroke(stroke))
 
   // Draw current stroke
   if (currentStroke.length > 0) {
-    drawStroke(ctx, currentStroke)
+    drawStroke(currentStroke)
   }
 }
 
-function drawStroke(ctx: CanvasRenderingContext2D, stroke: Point[]) {
+function drawStroke(stroke: Point[]) {
   if (stroke.length === 0) return
 
   ctx.strokeStyle = stroke[0].color
@@ -228,41 +221,38 @@ function drawStroke(ctx: CanvasRenderingContext2D, stroke: Point[]) {
           <Card className="p-6">
             <h2 className="text-2xl font-bold mb-4">Text Editor with Commands</h2>
             <p className="text-muted-foreground mb-4">
-              Advanced text editor using command strategy for complex operations
+              Text editor using the command strategy: each edit is recorded as a command with its payload
             </p>
             <pre className="bg-muted p-4 rounded-md overflow-x-auto">
-              <code>{`import { createHistory, defineCommand } from '@oxog/statekeeper'
+              <code>{`import { createHistory, defineCommand, type Command } from '@oxog/statekeeper'
 
 interface EditorState {
   text: string
   selection: { start: number; end: number }
 }
 
-const insertText = defineCommand({
+const insertText = defineCommand<EditorState, { text: string; position: number }>({
   name: 'insertText',
-  execute: (state, { text, position }: { text: string; position: number }) => ({
+  execute: (state, { text, position }) => ({
     ...state,
     text: state.text.slice(0, position) + text + state.text.slice(position)
   }),
-  undo: (state, { text, position }: { text: string; position: number }) => ({
+  undo: (state, { text, position }) => ({
     ...state,
     text: state.text.slice(0, position) + state.text.slice(position + text.length)
   })
 })
 
-const deleteText = defineCommand({
+// The payload carries the removed text, so the command stays deterministic
+const deleteText = defineCommand<EditorState, { start: number; deleted: string }>({
   name: 'deleteText',
-  execute: (state, { start, end }: { start: number; end: number }) => {
-    const deleted = state.text.slice(start, end)
-    return {
-      ...state,
-      text: state.text.slice(0, start) + state.text.slice(end),
-      _deleted: deleted // Store for undo
-    }
-  },
-  undo: (state, { start }: { start: number }) => ({
+  execute: (state, { start, deleted }) => ({
     ...state,
-    text: state.text.slice(0, start) + state._deleted + state.text.slice(start)
+    text: state.text.slice(0, start) + state.text.slice(start + deleted.length)
+  }),
+  undo: (state, { start, deleted }) => ({
+    ...state,
+    text: state.text.slice(0, start) + deleted + state.text.slice(start)
   })
 })
 
@@ -271,14 +261,21 @@ const history = createHistory<EditorState>({
   strategy: 'command'
 })
 
-history.registerCommand(insertText)
-history.registerCommand(deleteText)
+const commands = history.getStrategy() // CommandStrategy<EditorState>
+commands.registerCommand(insertText)
+commands.registerCommand(deleteText)
+
+// Execute a command and record it as one history entry
+function run<P>(command: Command<EditorState, P>, payload: P) {
+  history.push(commands.execute(command, payload, history.getState()))
+}
 
 // Usage
-history.executeCommand('insertText', { text: 'Hello', position: 0 })
-history.executeCommand('deleteText', { start: 0, end: 5 })
-history.undo() // Restores "Hello"
-history.redo() // Deletes again`}</code>
+run(insertText, { text: 'Hello world', position: 0 })
+run(deleteText, { start: 5, deleted: ' world' })
+history.getState().text // 'Hello'
+history.undo()          // text: 'Hello world'
+history.redo()          // text: 'Hello'`}</code>
             </pre>
           </Card>
 
@@ -310,32 +307,32 @@ const history = createHistory<Order>({
   strategy: 'snapshot'
 })
 
+const validTransitions: Record<OrderStatus, OrderStatus[]> = {
+  pending: ['processing', 'cancelled'],
+  processing: ['shipped', 'cancelled'],
+  shipped: ['delivered'],
+  delivered: [],
+  cancelled: []
+}
+
 function transition(newStatus: OrderStatus) {
   const current = history.getState()
-
-  // Validate transition
-  const validTransitions: Record<OrderStatus, OrderStatus[]> = {
-    pending: ['processing', 'cancelled'],
-    processing: ['shipped', 'cancelled'],
-    shipped: ['delivered'],
-    delivered: [],
-    cancelled: []
-  }
 
   if (!validTransitions[current.status].includes(newStatus)) {
     throw new Error(\`Invalid transition from \${current.status} to \${newStatus}\`)
   }
 
-  history.push({
-    ...current,
-    status: newStatus
-  })
+  history.push(
+    { ...current, status: newStatus },
+    { name: \`\${current.status} -> \${newStatus}\` }
+  )
 }
 
-// Get full history of status changes
+// Full history of status changes
 function getStatusHistory() {
-  return history.getEntries().map(entry => ({
+  return history.getHistory().entries.map(entry => ({
     status: entry.state.status,
+    label: entry.metadata?.name,
     timestamp: entry.timestamp
   }))
 }`}</code>

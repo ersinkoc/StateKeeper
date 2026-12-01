@@ -25,7 +25,7 @@ The StateKeeper website is automatically deployed to GitHub Pages using GitHub A
        ```
 
 3. **Automatic Deployment**
-   - Every push to `main` branch that modifies `website/**` files triggers deployment
+   - Every push to `main` that modifies `website/**` or `.github/workflows/deploy.yml` triggers deployment
    - Manual deployment: Go to Actions → Deploy Website → Run workflow
 
 ### Build Locally
@@ -49,7 +49,8 @@ npm run preview
    - Builds the main @oxog/statekeeper package
    - Installs website dependencies (includes local package)
    - Builds the website
-   - Verifies CNAME file exists
+   - Verifies CNAME file exists (writes it if missing)
+   - Copies `index.html` to `404.html` so deep links such as `/docs` load the app
    - Deploys to GitHub Pages
 3. Available at: https://statekeeper.oxog.dev
 
@@ -57,7 +58,7 @@ npm run preview
 
 - `.github/workflows/deploy.yml` - GitHub Actions workflow
 - `website/public/CNAME` - Custom domain configuration (copied to dist during build)
-- `website/vite.config.ts` - Vite configuration with base path
+- `website/vite.config.ts` - Vite configuration (`base: '/'`)
 - `website/dist/` - Built files (generated)
 
 ### Important Notes
@@ -87,6 +88,6 @@ npm run preview
 - Check that dist/ folder exists in root with built files
 
 **404 on routes?**
-- SPA routing is handled by React Router
-- GitHub Pages serves all routes through index.html
+- SPA routing is handled by React Router (`BrowserRouter`)
+- GitHub Pages has no rewrites; the workflow copies `index.html` to `404.html` so unknown paths load the app
 - Verify base path in vite.config.ts is set to `/`

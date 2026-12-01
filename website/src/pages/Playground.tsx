@@ -19,10 +19,8 @@ export function Playground() {
   const [isDrawing, setIsDrawing] = useState(false)
 
   useEffect(() => {
-    return kernel.on('state-change', (event: any) => {
-      if (event.type === 'state-change') {
-        setState(event.state)
-      }
+    return kernel.on('state-change', (event) => {
+      setState(event.state)
     })
   }, [kernel])
 
@@ -67,7 +65,7 @@ export function Playground() {
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold mb-2">Interactive Playground</h1>
           <p className="text-muted-foreground">
-            Draw something and try undo/redo. Every stroke is a history entry!
+            Draw something and try undo/redo. Every point you draw is a history entry (limit: 100).
           </p>
         </div>
 
@@ -117,7 +115,7 @@ export function Playground() {
                   onMouseUp={() => setIsDrawing(false)}
                   onMouseLeave={() => setIsDrawing(false)}
                 >
-                  {state.points.map((point: any, i: number) => (
+                  {state.points.map((point, i) => (
                     <circle
                       key={i}
                       cx={point.x}
@@ -174,7 +172,7 @@ export function Playground() {
                     )}
                   </div>
                   {/* History entries */}
-                  {historyEntries.map((entry: any, i: number) => (
+                  {historyEntries.map((entry, i) => (
                     <div
                       key={entry.id}
                       className={`p-2 rounded border ${
@@ -204,14 +202,15 @@ export function Playground() {
               </CardHeader>
               <CardContent>
                 <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
-                  <code>{`const history = createHistory({
-  initialState: { points: [] }
+                  <code>{`interface Point { x: number; y: number; color: string }
+
+const history = createHistory({
+  initialState: { points: [] as Point[] }
 })
 
-// Draw
-history.push({
-  points: [...points, newPoint]
-})
+// Draw: every point is one entry
+const { points } = history.getState()
+history.push({ points: [...points, { x: 10, y: 20, color: '#f59e0b' }] })
 
 // Undo/Redo
 history.undo()
@@ -219,7 +218,7 @@ history.redo()
 
 // Check state
 history.canUndo() // true
-history.getState() // current state`}</code>
+history.getState() // { points: [{ x: 10, y: 20, color: '#f59e0b' }] }`}</code>
                 </pre>
               </CardContent>
             </Card>

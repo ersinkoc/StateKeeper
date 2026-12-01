@@ -55,6 +55,10 @@ jobs:
           fi
           cat website/dist/CNAME
 
+      - name: Add SPA fallback for client-side routes
+        # GitHub Pages has no rewrites: serve the app for deep links such as /docs
+        run: cp website/dist/index.html website/dist/404.html
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
