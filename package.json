@@ -1,6 +1,6 @@
 {
   "name": "@oxog/statekeeper",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Zero-dependency undo/redo history manager with snapshot, command and patch strategies, plugins, and React/Vue/Svelte bindings",
   "author": "Ersin KOÇ",
   "license": "MIT",

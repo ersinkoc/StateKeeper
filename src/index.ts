@@ -188,4 +188,4 @@ export function createHistory<T>(options: CreateHistoryOptions<T>): Kernel<T> {
 // Version
 // ============================================================================
 
-export const VERSION = '1.2.1'
+export const VERSION = '1.3.0'
