@@ -29,10 +29,7 @@ describe('diff', () => {
   })
 
   it('should detect nested object changes', () => {
-    const patches = diff(
-      { a: { b: 1 } },
-      { a: { b: 2 } }
-    )
+    const patches = diff({ a: { b: 1 } }, { a: { b: 2 } })
     expect(patches).toContainEqual({ op: 'replace', path: '/a/b', value: 2 })
   })
 
@@ -114,7 +111,10 @@ describe('parsePath', () => {
 
   it('replaces the root when a top-level "" key changes ("/" is the root path)', () => {
     const cases: Array<[Record<string, number>, Record<string, number>]> = [
-      [{ '': 1, n: 0 }, { '': 2, n: 0 }],
+      [
+        { '': 1, n: 0 },
+        { '': 2, n: 0 },
+      ],
       [{ n: 0 }, { '': 1, n: 0 }],
       [{ '': 1, n: 0 }, { n: 0 }],
     ]
@@ -122,6 +122,8 @@ describe('parsePath', () => {
       expect(diff(prev, next)).toEqual([{ op: 'replace', path: '/', value: next }])
       expect(applyPatch(prev, diff(prev, next))).toEqual(next)
     }
-    expect(diff({ '': 1, n: 0 }, { '': 1, n: 1 })).toEqual([{ op: 'replace', path: '/n', value: 1 }])
+    expect(diff({ '': 1, n: 0 }, { '': 1, n: 1 })).toEqual([
+      { op: 'replace', path: '/n', value: 1 },
+    ])
   })
 })

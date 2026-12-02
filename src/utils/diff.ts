@@ -40,11 +40,7 @@ export function diff<T>(prev: T, next: T, path = ''): Patch[] {
 
   // Handle objects
   if (typeof prev === 'object' && typeof next === 'object') {
-    return diffObjects(
-      prev as Record<string, unknown>,
-      next as Record<string, unknown>,
-      path
-    )
+    return diffObjects(prev as Record<string, unknown>, next as Record<string, unknown>, path)
   }
 
   // Primitive value changed

@@ -13,7 +13,7 @@ describe('uid', () => {
   it('should use crypto.randomUUID when available', () => {
     const mockUUID = '123e4567-e89b-12d3-a456-426614174000'
     const mockCrypto = {
-      randomUUID: vi.fn(() => mockUUID)
+      randomUUID: vi.fn(() => mockUUID),
     }
 
     vi.stubGlobal('crypto', mockCrypto)

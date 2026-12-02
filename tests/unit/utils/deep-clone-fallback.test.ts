@@ -44,7 +44,9 @@ describe('deepClone fallback', () => {
     expect(String(cloned['regex'])).toBe('/a+/gi')
     expect(cloned['map']).toEqual(new Map([['k', { v: 1 }]]))
     expect(cloned['set']).toEqual(new Set([1, 2]))
-    expect(new Uint8Array(cloned['buffer'] as ArrayBuffer)).toEqual(new Uint8Array([1, 2, 3, 4, 5, 6]))
+    expect(new Uint8Array(cloned['buffer'] as ArrayBuffer)).toEqual(
+      new Uint8Array([1, 2, 3, 4, 5, 6])
+    )
     expect(Array.from(cloned['view'] as Uint8Array)).toEqual([3, 4])
     expect((cloned['dataView'] as DataView).byteLength).toBe(3)
     expect((cloned['dataView'] as DataView).getUint8(0)).toBe(2)

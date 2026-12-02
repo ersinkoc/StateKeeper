@@ -41,9 +41,18 @@ describe('deepEqual', () => {
   })
 
   it('should compare Map objects', () => {
-    const map1 = new Map([['a', 1], ['b', 2]])
-    const map2 = new Map([['a', 1], ['b', 2]])
-    const map3 = new Map([['a', 1], ['b', 3]])
+    const map1 = new Map([
+      ['a', 1],
+      ['b', 2],
+    ])
+    const map2 = new Map([
+      ['a', 1],
+      ['b', 2],
+    ])
+    const map3 = new Map([
+      ['a', 1],
+      ['b', 3],
+    ])
 
     expect(deepEqual(map1, map2)).toBe(true)
     expect(deepEqual(map1, map3)).toBe(false)
@@ -128,7 +137,7 @@ describe('deepEqual', () => {
       arr: [1, 2, { nested: true }],
       obj: { deep: { value: 123 } },
       date: new Date('2025-12-28'),
-      regex: /test/gi
+      regex: /test/gi,
     }
 
     const obj2 = {
@@ -137,12 +146,12 @@ describe('deepEqual', () => {
       arr: [1, 2, { nested: true }],
       obj: { deep: { value: 123 } },
       date: new Date('2025-12-28'),
-      regex: /test/gi
+      regex: /test/gi,
     }
 
     const obj3 = {
       ...obj2,
-      num: 43
+      num: 43,
     }
 
     expect(deepEqual(obj1, obj2)).toBe(true)

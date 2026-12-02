@@ -42,23 +42,25 @@ describe('applyPatch prototype pollution', () => {
   })
 
   it('does not follow inherited properties when reading', () => {
-    expect(() => applyPatch({ a: 1 }, [{ op: 'test', path: '/constructor', value: Object }])).toThrow(
-      /Refusing to access/
-    )
+    expect(() =>
+      applyPatch({ a: 1 }, [{ op: 'test', path: '/constructor', value: Object }])
+    ).toThrow(/Refusing to access/)
   })
 })
 
 describe('applyPatch array indices', () => {
   it.each(['foo', '01', '-1', '1.5', ''])('rejects index %j instead of guessing', (index) => {
-    expect(() => applyPatch({ items: [1, 2] }, [{ op: 'remove', path: `/items/${index}` }])).toThrow(
-      /Invalid array index/
-    )
+    expect(() =>
+      applyPatch({ items: [1, 2] }, [{ op: 'remove', path: `/items/${index}` }])
+    ).toThrow(/Invalid array index/)
   })
 
   it('rejects out-of-bounds indices', () => {
     expect(() => applyPatch([1], [{ op: 'add', path: '/5', value: 2 }])).toThrow(/out of bounds/)
     expect(() => applyPatch([1], [{ op: 'remove', path: '/1' }])).toThrow(/out of bounds/)
-    expect(() => applyPatch([1], [{ op: 'replace', path: '/1', value: 2 }])).toThrow(/out of bounds/)
+    expect(() => applyPatch([1], [{ op: 'replace', path: '/1', value: 2 }])).toThrow(
+      /out of bounds/
+    )
   })
 
   it('accepts appending at length and with "-"', () => {
@@ -98,7 +100,10 @@ describe('applyPatch does not alias patch values', () => {
 
 describe('diff', () => {
   it.each([
-    [[1, 2, 3, 4], [1, 2]],
+    [
+      [1, 2, 3, 4],
+      [1, 2],
+    ],
     [[1, 2, 3, 4, 5], []],
     [{ a: [1, 2, 3] }, { a: [9] }],
     [[{ x: 1 }, { x: 2 }, { x: 3 }], [{ x: 5 }]],
@@ -125,7 +130,9 @@ describe('diff', () => {
   })
 
   it('ignores inherited members when comparing keys', () => {
-    expect(diff<object>({}, { toString: 'x' })).toEqual([{ op: 'add', path: '/toString', value: 'x' }])
+    expect(diff<object>({}, { toString: 'x' })).toEqual([
+      { op: 'add', path: '/toString', value: 'x' },
+    ])
     expect(diff<object>({ toString: 'x' }, {})).toEqual([{ op: 'remove', path: '/toString' }])
   })
 
@@ -165,7 +172,10 @@ describe('deepEqual with built-ins', () => {
 describe('patch performance', () => {
   it('pushes and replays a 20k-item array in linear time', () => {
     const items = Array.from({ length: 20_000 }, (_, i) => ({ id: i, label: `item ${i}` }))
-    const history = createHistory({ initialState: { items: [] as typeof items }, strategy: 'patch' })
+    const history = createHistory({
+      initialState: { items: [] as typeof items },
+      strategy: 'patch',
+    })
 
     const start = performance.now()
     history.push({ items })

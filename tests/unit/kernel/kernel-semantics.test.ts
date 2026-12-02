@@ -163,7 +163,10 @@ describe('immutability of recorded history', () => {
   })
 
   it('patch: mutating a returned state does not rewrite recorded patches', () => {
-    const history = createHistory({ initialState: { items: [] as { a: number }[] }, strategy: 'patch' })
+    const history = createHistory({
+      initialState: { items: [] as { a: number }[] },
+      strategy: 'patch',
+    })
     history.push({ items: [{ a: 1 }] })
     history.undo()
     history.redo()
@@ -175,7 +178,10 @@ describe('immutability of recorded history', () => {
   })
 
   it('patch: mutating the pushed object afterwards does not rewrite recorded patches', () => {
-    const history = createHistory({ initialState: { items: [] as { a: number }[] }, strategy: 'patch' })
+    const history = createHistory({
+      initialState: { items: [] as { a: number }[] },
+      strategy: 'patch',
+    })
     const next = { items: [{ a: 1 }] }
     history.push(next)
     next.items[0]!.a = 50
@@ -203,7 +209,11 @@ describe('history limit', () => {
   })
 
   it('patch: undo after entries were dropped replays from the right base', () => {
-    const history = createHistory({ initialState: { items: [] as string[] }, limit: 2, strategy: 'patch' })
+    const history = createHistory({
+      initialState: { items: [] as string[] },
+      limit: 2,
+      strategy: 'patch',
+    })
     history.push({ items: ['a'] })
     history.push({ items: ['a', 'b'] })
     history.push({ items: ['a', 'b', 'c'] })
@@ -355,7 +365,6 @@ describe('command strategy through createHistory', () => {
     expect(history.goTo(1)).toEqual({ count: 105 })
   })
 
-
   it('leaves position and state untouched when replay fails', () => {
     const history = createHistory({ initialState: { count: 0 }, strategy: 'command' })
     const strategy = history.getStrategy()
@@ -465,7 +474,10 @@ describe('plugins', () => {
         this.kernel = null
       }
     }
-    const history = createHistory<Counter>({ initialState: { count: 3 }, plugins: [new ResetPlugin()] })
+    const history = createHistory<Counter>({
+      initialState: { count: 3 },
+      plugins: [new ResetPlugin()],
+    })
     history.getPlugin<ResetPlugin>('reset')?.api.reset()
     expect(history.getState()).toEqual({ count: 0 })
   })

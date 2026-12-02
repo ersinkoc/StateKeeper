@@ -86,7 +86,7 @@ describe('applyPatch', () => {
     const patches: Patch[] = [
       { op: 'add', path: '/b', value: 2 },
       { op: 'replace', path: '/a', value: 10 },
-      { op: 'add', path: '/c', value: 3 }
+      { op: 'add', path: '/c', value: 3 },
     ]
     const result = applyPatch(target, patches)
 

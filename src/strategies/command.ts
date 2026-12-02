@@ -139,7 +139,11 @@ export class CommandStrategy<T> implements Strategy<T> {
       throw new Error(`Command "${entry.command.name}" is not registered`)
     }
 
-    return command.undo(currentState, entry.command.payload, entry.command.previousState as T | undefined)
+    return command.undo(
+      currentState,
+      entry.command.payload,
+      entry.command.previousState as T | undefined
+    )
   }
 
   applyRedo(entry: HistoryEntry<T>, currentState: T): T {
@@ -201,9 +205,7 @@ export class CommandStrategy<T> implements Strategy<T> {
  * @param options - Strategy options
  * @returns Command strategy instance
  */
-export function createCommandStrategy<T>(
-  options?: CommandStrategyOptions
-): CommandStrategy<T> {
+export function createCommandStrategy<T>(options?: CommandStrategyOptions): CommandStrategy<T> {
   return new CommandStrategy<T>(options)
 }
 

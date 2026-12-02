@@ -295,11 +295,7 @@ export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implement
   goTo(position: number): T | null {
     this.checkDestroyed()
 
-    if (
-      !Number.isInteger(position) ||
-      position < -1 ||
-      position >= this.historyStack.getLength()
-    ) {
+    if (!Number.isInteger(position) || position < -1 || position >= this.historyStack.getLength()) {
       return null
     }
 
@@ -436,7 +432,10 @@ export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implement
     this.dispatch(event)
   }
 
-  on<E extends EventType>(eventType: E, handler: (event: KernelEventOf<T, E>) => void): Unsubscribe {
+  on<E extends EventType>(
+    eventType: E,
+    handler: (event: KernelEventOf<T, E>) => void
+  ): Unsubscribe {
     this.checkDestroyed()
     return this.eventBus.on(eventType, handler as EventHandler<T>)
   }

@@ -116,7 +116,9 @@ describe('plugin hooks', () => {
     expect(history.getState()).toEqual({ count: 0 })
     const hooks = error.mock.calls.map((call) => String(call[0]))
     for (const hook of ['afterPush', 'afterUndo', 'afterRedo', 'onStateChange', 'onClear']) {
-      expect(hooks.some((message) => message.includes(`Error in ${hook} hook for broken`))).toBe(true)
+      expect(hooks.some((message) => message.includes(`Error in ${hook} hook for broken`))).toBe(
+        true
+      )
     }
     error.mockRestore()
   })
@@ -125,7 +127,9 @@ describe('plugin hooks', () => {
     const history = createHistory<State>({ initialState: { count: 0 } })
     history.register(hookPlugin('one', {}))
 
-    expect(() => history.register(hookPlugin('one', {}))).toThrow('Plugin "one" is already registered')
+    expect(() => history.register(hookPlugin('one', {}))).toThrow(
+      'Plugin "one" is already registered'
+    )
     expect(() => history.unregister('missing')).toThrow('Plugin "missing" is not registered')
     expect(history.getPlugin('one')?.name).toBe('one')
   })
@@ -156,11 +160,15 @@ describe('kernel edge cases', () => {
     expect(() => history.emit({ type: 'clear', timestamp: Date.now() })).not.toThrow()
     expect(() => history.destroy()).not.toThrow()
     expect(() => history.getOptions()).toThrow('Cannot use destroyed kernel')
-    expect(() => history.setStrategy(createSnapshotStrategy<State>())).toThrow('Cannot use destroyed kernel')
+    expect(() => history.setStrategy(createSnapshotStrategy<State>())).toThrow(
+      'Cannot use destroyed kernel'
+    )
   })
 
   it('createKernel() fills in default options', () => {
-    const kernel: Kernel<State> = createKernel(createSnapshotStrategy<State>(), { initialState: { count: 0 } })
+    const kernel: Kernel<State> = createKernel(createSnapshotStrategy<State>(), {
+      initialState: { count: 0 },
+    })
     expect(kernel.getOptions()).toMatchObject({ strategy: 'snapshot', limit: 100, plugins: [] })
 
     const plugins = [hookPlugin('noop', {})]
@@ -258,7 +266,15 @@ describe('JSON patch edge cases', () => {
 
 describe('deepEqual edge cases', () => {
   it('compares Maps, Sets and binary data by content', () => {
-    expect(deepEqual(new Map([[1, 'a']]), new Map([[1, 'a'], [2, 'b']]))).toBe(false)
+    expect(
+      deepEqual(
+        new Map([[1, 'a']]),
+        new Map([
+          [1, 'a'],
+          [2, 'b'],
+        ])
+      )
+    ).toBe(false)
     expect(deepEqual(new Map([[1, 'a']]), new Map([[2, 'a']]))).toBe(false)
     expect(deepEqual(new Set([1]), new Set([1, 2]))).toBe(false)
     expect(deepEqual(new Uint8Array([1, 2]).buffer, new Uint8Array([1, 3]).buffer)).toBe(false)

@@ -19,7 +19,10 @@ export interface ShortcutDefinition {
  * @returns Shortcut definition
  */
 export function parseShortcut(shortcut: string): ShortcutDefinition {
-  const parts = shortcut.toLowerCase().split('+').map((p) => p.trim())
+  const parts = shortcut
+    .toLowerCase()
+    .split('+')
+    .map((p) => p.trim())
 
   const definition: ShortcutDefinition = {
     ctrl: false,

@@ -1,4 +1,9 @@
-import { parseShortcut, matchShortcut, matchAnyShortcut, formatShortcut } from '../../../src/utils/keyboard'
+import {
+  parseShortcut,
+  matchShortcut,
+  matchAnyShortcut,
+  formatShortcut,
+} from '../../../src/utils/keyboard'
 
 describe('parseShortcut', () => {
   it('should parse simple key', () => {
@@ -8,7 +13,7 @@ describe('parseShortcut', () => {
       alt: false,
       shift: false,
       meta: false,
-      key: 'z'
+      key: 'z',
     })
   })
 
@@ -19,7 +24,7 @@ describe('parseShortcut', () => {
       alt: false,
       shift: false,
       meta: false,
-      key: 'z'
+      key: 'z',
     })
   })
 
@@ -30,7 +35,7 @@ describe('parseShortcut', () => {
       alt: false,
       shift: true,
       meta: true,
-      key: 'z'
+      key: 'z',
     })
   })
 
@@ -67,7 +72,7 @@ describe('parseShortcut', () => {
       alt: true,
       shift: true,
       meta: true,
-      key: 'z'
+      key: 'z',
     })
   })
 })
@@ -81,7 +86,7 @@ describe('matchShortcut', () => {
   it('should match ctrl+z', () => {
     const event = new KeyboardEvent('keydown', {
       key: 'z',
-      ctrlKey: true
+      ctrlKey: true,
     })
     expect(matchShortcut(event, 'ctrl+z')).toBe(true)
   })
@@ -94,7 +99,7 @@ describe('matchShortcut', () => {
   it('should match with definition object', () => {
     const event = new KeyboardEvent('keydown', {
       key: 'z',
-      ctrlKey: true
+      ctrlKey: true,
     })
     const def = parseShortcut('ctrl+z')
     expect(matchShortcut(event, def)).toBe(true)
@@ -104,7 +109,7 @@ describe('matchShortcut', () => {
     const event = new KeyboardEvent('keydown', {
       key: 'z',
       metaKey: true,
-      shiftKey: true
+      shiftKey: true,
     })
     expect(matchShortcut(event, 'cmd+shift+z')).toBe(true)
   })
@@ -121,7 +126,7 @@ describe('matchShortcut', () => {
     const event = new KeyboardEvent('keydown', {
       key: 'z',
       ctrlKey: true,
-      altKey: true
+      altKey: true,
     })
     expect(matchShortcut(event, 'ctrl+z')).toBe(false)
   })
@@ -131,7 +136,7 @@ describe('matchAnyShortcut', () => {
   it('should match any of the shortcuts', () => {
     const event = new KeyboardEvent('keydown', {
       key: 'z',
-      ctrlKey: true
+      ctrlKey: true,
     })
 
     expect(matchAnyShortcut(event, ['ctrl+z', 'cmd+z'])).toBe(true)

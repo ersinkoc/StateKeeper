@@ -101,12 +101,7 @@ describe('CommandStrategy', () => {
       })
 
       strategy.registerCommand(increment)
-      const entry = strategy.createCommandEntry(
-        increment,
-        5,
-        { count: 5 },
-        { count: 0 }
-      )
+      const entry = strategy.createCommandEntry(increment, 5, { count: 5 }, { count: 0 })
 
       expect(entry.id).toBeTruthy()
       expect(entry.timestamp).toBeTruthy()
@@ -145,12 +140,7 @@ describe('CommandStrategy', () => {
       })
 
       strategy.registerCommand(increment)
-      const entry = strategy.createCommandEntry(
-        increment,
-        5,
-        { count: 5 },
-        { count: 0 }
-      )
+      const entry = strategy.createCommandEntry(increment, 5, { count: 5 }, { count: 0 })
 
       expect(entry.command?.previousState).toEqual({ count: 0 })
     })
@@ -207,9 +197,7 @@ describe('CommandStrategy', () => {
       const strategy = new CommandStrategy<Counter>()
       const entry: any = { id: '1', timestamp: Date.now(), state: { count: 0 } }
 
-      expect(() => strategy.applyUndo(entry, { count: 5 })).toThrow(
-        'Entry is not a command entry'
-      )
+      expect(() => strategy.applyUndo(entry, { count: 5 })).toThrow('Entry is not a command entry')
     })
 
     it('should restore the stored state when redoing a snapshot entry', () => {
@@ -223,9 +211,7 @@ describe('CommandStrategy', () => {
       const strategy = new CommandStrategy<Counter>()
       const entry: any = { id: '1', timestamp: Date.now(), state: undefined }
 
-      expect(() => strategy.applyRedo(entry, { count: 0 })).toThrow(
-        'Entry is not a command entry'
-      )
+      expect(() => strategy.applyRedo(entry, { count: 0 })).toThrow('Entry is not a command entry')
     })
 
     it('should throw error when command not registered for undo', () => {

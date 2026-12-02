@@ -13,7 +13,7 @@ describe('EventBus', () => {
       state: { count: 1 },
       prevState: { count: 0 },
       source: 'push',
-      timestamp: Date.now()
+      timestamp: Date.now(),
     }
 
     bus.emit(event)
@@ -49,7 +49,9 @@ describe('EventBus', () => {
 
   it('should handle errors in handlers', () => {
     const bus = new EventBus<unknown>()
-    const errorHandler = vi.fn(() => { throw new Error('Handler error') })
+    const errorHandler = vi.fn(() => {
+      throw new Error('Handler error')
+    })
     const goodHandler = vi.fn()
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 

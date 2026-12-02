@@ -51,8 +51,8 @@ describe('compress and decompress', () => {
         id: i,
         name: `User ${i}`,
         email: `user${i}@example.com`,
-        active: i % 2 === 0
-      }))
+        active: i % 2 === 0,
+      })),
     })
 
     const compressed = compress(input)

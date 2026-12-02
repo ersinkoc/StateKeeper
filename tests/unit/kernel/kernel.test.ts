@@ -116,7 +116,7 @@ describe('Kernel', () => {
   it('should support command strategy', () => {
     const history = createHistory({
       initialState: { count: 0 },
-      strategy: 'command'
+      strategy: 'command',
     })
 
     expect(history.getStrategy().name).toBe('command')
@@ -125,7 +125,7 @@ describe('Kernel', () => {
   it('should support patch strategy', () => {
     const history = createHistory({
       initialState: { count: 0 },
-      strategy: 'patch'
+      strategy: 'patch',
     })
 
     expect(history.getStrategy().name).toBe('patch')

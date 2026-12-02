@@ -130,9 +130,7 @@ describe('PatchStrategy', () => {
         inversePatches: [],
       }
 
-      expect(() => strategy.applyRedo(entry, entry.state)).toThrow(
-        'Entry does not have patches'
-      )
+      expect(() => strategy.applyRedo(entry, entry.state)).toThrow('Entry does not have patches')
     })
   })
 

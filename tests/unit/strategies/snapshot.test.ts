@@ -53,7 +53,7 @@ describe('SnapshotStrategy', () => {
   })
 
   it('should support custom clone function', () => {
-    const customClone = <T>(val: T) => ({ ...val as object } as T)
+    const customClone = <T>(val: T) => ({ ...(val as object) }) as T
     const strategy = new SnapshotStrategy({ cloneFunction: customClone })
     const state = { count: 1 }
     const entry = strategy.createEntry(state, { count: 0 })

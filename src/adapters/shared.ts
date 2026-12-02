@@ -33,7 +33,12 @@ export function createSnapshotReader<T>(history: Kernel<T>): () => HistorySnapsh
     const state = history.getState()
     const position = history.getPosition()
     const length = history.getLength()
-    if (cached && cached.state === state && cached.position === position && cached.length === length) {
+    if (
+      cached &&
+      cached.state === state &&
+      cached.position === position &&
+      cached.length === length
+    ) {
       return cached
     }
 

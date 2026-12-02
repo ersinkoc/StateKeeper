@@ -54,7 +54,7 @@ function applyOperation<T>(target: T, patch: Patch): T {
       applyTest(target, patch.path, patch.value)
       return target
     default:
-      throw new Error(`Unknown patch operation: ${String((patch).op)}`)
+      throw new Error(`Unknown patch operation: ${String(patch.op)}`)
   }
 }
 
@@ -312,7 +312,7 @@ export function createInversePatch(patch: Patch, originalTarget: unknown): Patch
       return patch
 
     default:
-      throw new Error(`Unknown patch operation: ${String((patch).op)}`)
+      throw new Error(`Unknown patch operation: ${String(patch.op)}`)
   }
 }
 

@@ -83,7 +83,9 @@ function cloneWithCircularCheck<T>(value: T, seen: WeakMap<object, unknown>): T 
 
   // Handle DataView
   if (value instanceof DataView) {
-    const result = new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
+    const result = new DataView(
+      value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength)
+    )
     seen.set(value, result)
     return result as T
   }

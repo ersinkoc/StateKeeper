@@ -38,7 +38,10 @@ describe('deepClone', () => {
   })
 
   it('should clone Map objects', () => {
-    const map = new Map([['a', 1], ['b', 2]])
+    const map = new Map([
+      ['a', 1],
+      ['b', 2],
+    ])
     const cloned = deepClone(map)
 
     expect(cloned).toEqual(map)
@@ -91,9 +94,9 @@ describe('deepClone', () => {
       b: {
         c: 2,
         d: {
-          e: 3
-        }
-      }
+          e: 3,
+        },
+      },
     }
     const cloned = deepClone(obj)
 
@@ -135,7 +138,7 @@ describe('deepClone', () => {
       date: new Date(),
       regex: /test/,
       arr: [1, 2, 3],
-      nested: { a: 1 }
+      nested: { a: 1 },
     }
 
     const cloned = deepClone(obj)

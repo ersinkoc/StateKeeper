@@ -1,5 +1,5 @@
-import reactHooks from 'eslint-plugin-react-hooks';
-import { oxogConfig } from './eslint.base.mjs';
+import reactHooks from 'eslint-plugin-react-hooks'
+import { oxogConfig } from './eslint.base.mjs'
 
 export default [
   // Browser globals: the adapters run in the browser.
@@ -21,4 +21,4 @@ export default [
       'no-constant-condition': ['error', { checkLoops: false }],
     },
   },
-];
+]

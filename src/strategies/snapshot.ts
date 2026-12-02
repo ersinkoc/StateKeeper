@@ -100,8 +100,6 @@ export class SnapshotStrategy<T> implements Strategy<T> {
  * @param options - Strategy options
  * @returns Snapshot strategy instance
  */
-export function createSnapshotStrategy<T>(
-  options?: SnapshotStrategyOptions
-): SnapshotStrategy<T> {
+export function createSnapshotStrategy<T>(options?: SnapshotStrategyOptions): SnapshotStrategy<T> {
   return new SnapshotStrategy<T>(options)
 }
