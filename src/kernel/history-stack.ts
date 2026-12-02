@@ -186,7 +186,11 @@ export class HistoryStackManager<T> {
   }
 
   /**
-   * Set entry limit
+   * Set entry limit.
+   *
+   * Entries up to the current position (the undo side) are dropped oldest first. If
+   * that is not enough, the redo entries furthest from the current position are
+   * discarded, so the entry at the current position (the current state) is never lost.
    * @param limit - New limit
    * @returns Entries dropped from the front of the stack (oldest first)
    */
@@ -195,11 +199,11 @@ export class HistoryStackManager<T> {
 
     // Enforce new limit
     if (this.limit > 0 && this.entries.length > this.limit) {
-      const toRemove = this.entries.length - this.limit
+      const toRemove = Math.min(this.entries.length - this.limit, this.position + 1)
       const dropped = this.entries.splice(0, toRemove)
       this.position -= toRemove
-      if (this.position < -1) {
-        this.position = -1
+      if (this.entries.length > this.limit) {
+        this.entries.splice(this.limit)
       }
       return dropped
     }

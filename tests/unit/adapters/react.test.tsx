@@ -104,4 +104,15 @@ describe('react adapter', () => {
     act(() => b.push('b2'))
     expect(result.current).toBe('b2')
   })
+
+  it('useHistory updates when configure({ limit }) drops entries', () => {
+    const history = createHistory({ initialState: 0 })
+    for (const n of [1, 2, 3]) history.push(n)
+    const { result } = renderHook(() => useHistory(history))
+    expect(result.current.length).toBe(3)
+
+    act(() => history.configure({ limit: 1 }))
+    expect(result.current.length).toBe(1)
+    expect(result.current.position).toBe(0)
+  })
 })

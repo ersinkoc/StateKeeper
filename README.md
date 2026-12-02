@@ -265,6 +265,8 @@ history.goTo(position)          // Jump to a position (-1 = initial state); retu
 When `limit` is reached the oldest entry is dropped and becomes the new starting point:
 undoing everything returns to the oldest retained state, not to `initialState`.
 `getInitialState()` and `clear()` still refer to the original initial state.
+Lowering the limit with `configure({ limit })` drops the oldest entries up to the current
+position and then, if needed, the redo entries furthest away; the current state is kept.
 
 With the snapshot strategy, states returned after undo/redo/goTo/clear are copies, so
 mutating them cannot change recorded history. (Treat state as immutable anyway: the object

@@ -1,4 +1,5 @@
 import { diff, escapeKey, unescapeKey, parsePath } from '../../../src/utils/diff'
+import { applyPatch } from '../../../src/utils/patch'
 
 describe('diff', () => {
   it('should return empty array for equal values', () => {
@@ -109,5 +110,18 @@ describe('parsePath', () => {
 
   it('should parse path with escaped characters', () => {
     expect(parsePath('/a~1b/c~0d')).toEqual(['a/b', 'c~d'])
+  })
+
+  it('replaces the root when a top-level "" key changes ("/" is the root path)', () => {
+    const cases: Array<[Record<string, number>, Record<string, number>]> = [
+      [{ '': 1, n: 0 }, { '': 2, n: 0 }],
+      [{ n: 0 }, { '': 1, n: 0 }],
+      [{ '': 1, n: 0 }, { n: 0 }],
+    ]
+    for (const [prev, next] of cases) {
+      expect(diff(prev, next)).toEqual([{ op: 'replace', path: '/', value: next }])
+      expect(applyPatch(prev, diff(prev, next))).toEqual(next)
+    }
+    expect(diff({ '': 1, n: 0 }, { '': 1, n: 1 })).toEqual([{ op: 'replace', path: '/n', value: 1 }])
   })
 })

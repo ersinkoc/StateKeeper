@@ -49,13 +49,18 @@ export function createSnapshotReader<T>(history: Kernel<T>): () => HistorySnapsh
 }
 
 /**
- * Call `onChange` whenever the history's state changes or it is destroyed.
+ * Call `onChange` whenever the history's state changes, entries are dropped by the limit
+ * (position and length change) or it is destroyed.
  * The returned function is safe to call more than once and after destroy().
  */
 export function subscribeToHistory<T>(history: Kernel<T>, onChange: () => void): Unsubscribe {
   if (history.isDestroyed()) return () => {}
 
-  const offs = [history.on('state-change', onChange), history.on('destroy', onChange)]
+  const offs = [
+    history.on('state-change', onChange),
+    history.on('limit-reached', onChange),
+    history.on('destroy', onChange),
+  ]
   let active = true
   return () => {
     if (!active) return

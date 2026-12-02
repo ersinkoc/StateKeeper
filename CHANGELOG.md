@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`configure({ limit })` after undo lost the current state**: lowering the limit dropped
+  the oldest entries even past the current position, so the state on screen no longer
+  matched the history. Undoing to the start then jumped to a different state, redo with
+  the patch strategy threw (`Array index 0 out of bounds`) and later pushes corrupted the
+  starting point. Only entries up to the current position are now dropped from the front;
+  if that is not enough, the redo entries furthest from the current position are
+  discarded.
+- **Framework adapters did not update after `configure({ limit })`**: `useHistory` (React,
+  Vue) and `createHistoryStore` (Svelte) kept showing the old `length`, `position`,
+  `canUndo` and `canRedo`. `configure()` now emits `limit-reached` for each dropped entry
+  (as `push()` already did), and the adapters refresh on it.
+- **Patch strategy with a top-level `""` key**: `diff()` addressed that key as `/`, which is
+  the root path here, so applying the patch replaced the whole state with the key's value
+  and `push()` threw. A change of a top-level `""` key is now recorded as a replacement of
+  the whole state.
+
 ## [1.2.0] - 2026-12-02
 
 ### Changed

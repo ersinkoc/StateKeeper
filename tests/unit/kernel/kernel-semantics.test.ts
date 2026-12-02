@@ -244,6 +244,47 @@ describe('history limit', () => {
     expect(history.getState()).toEqual({ items: [1, 2, 3, 4] })
   })
 
+  it('configure({ limit }) after undo keeps the current state reachable', () => {
+    for (const strategy of ['snapshot', 'patch', 'command'] as const) {
+      const history = createHistory({ initialState: { list: [] as number[] }, strategy, limit: 3 })
+      history.push({ list: [0] })
+      history.push({ list: [1, 2] })
+      history.undo()
+      history.undo()
+      history.configure({ limit: 1 })
+
+      // The redo entry furthest away is discarded; the current state stays the start
+      expect(history.getState()).toEqual({ list: [] })
+      expect(history.getPosition()).toBe(-1)
+      expect(history.getLength()).toBe(1)
+      expect(history.redo()).toEqual({ list: [0] })
+      expect(history.goTo(-1)).toEqual({ list: [] })
+    }
+  })
+
+  it('configure({ limit }) in the middle drops the oldest entries up to the current one', () => {
+    const history = createHistory({ initialState: 0 })
+    for (const n of [1, 2, 3, 4, 5]) history.push(n)
+    history.goTo(0) // state 1
+    history.configure({ limit: 2 })
+
+    expect(history.getState()).toBe(1)
+    expect(history.getPosition()).toBe(-1)
+    expect(history.getHistory().entries.map((entry) => entry.state)).toEqual([2, 3])
+  })
+
+  it('configure({ limit }) emits limit-reached for every dropped entry', () => {
+    const history = createHistory({ initialState: 0 })
+    for (const n of [1, 2, 3]) history.push(n)
+    const dropped: unknown[] = []
+    history.on('limit-reached', (e) => dropped.push(e.droppedEntry.state))
+
+    history.configure({ limit: 10 })
+    expect(dropped).toEqual([])
+    history.configure({ limit: 1 })
+    expect(dropped).toEqual([1, 2])
+  })
+
   it('emits limit-reached with the dropped entry', () => {
     const history = createHistory({ initialState: 0, limit: 1 })
     const dropped: unknown[] = []

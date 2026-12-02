@@ -100,6 +100,15 @@ function diffObjects(
     const hasPrev = Object.prototype.hasOwnProperty.call(prev, key)
     const hasNext = Object.prototype.hasOwnProperty.call(next, key)
 
+    // A top-level "" key would get the path "/", which this library reads as the root
+    // (see parsePath). Replace the whole root instead when that key changes.
+    if (path === '' && key === '') {
+      if (hasPrev !== hasNext || !deepEqual(prev[key], next[key])) {
+        return [{ op: 'replace', path: '/', value: next }]
+      }
+      continue
+    }
+
     if (!hasPrev && hasNext) {
       // Added
       patches.push({ op: 'add', path: keyPath, value: next[key] })

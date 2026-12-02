@@ -446,7 +446,21 @@ export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implement
 
     if (options.limit !== undefined) {
       this.options.limit = options.limit
+      const before = this.historyStack.getEntries()
       this.rebase(this.historyStack.setLimit(options.limit))
+
+      // Tell subscribers (and the framework adapters) which entries the new limit dropped
+      const kept = new Set(this.historyStack.getEntries())
+      const timestamp = Date.now()
+      const events: KernelEvent<T>[] = before
+        .filter((entry) => !kept.has(entry))
+        .map((droppedEntry) => ({
+          type: 'limit-reached',
+          limit: options.limit!,
+          droppedEntry,
+          timestamp,
+        }))
+      if (events.length > 0) this.dispatch(...events)
     }
 
     if (options.strategy !== undefined) {
