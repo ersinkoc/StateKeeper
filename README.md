@@ -248,7 +248,9 @@ history.getInitialState()    // Get initial state
 ```
 
 `setState()` does not create an entry: undo/redo/goTo always move between recorded states,
-and the next `push()` records exactly the state you pass.
+and the next `push()` records exactly the state you pass. With the command strategy, a
+command executed on a state set with `setState()` is recorded as a snapshot entry, since
+replaying it on the recorded state would give a different result.
 
 #### History Operations
 
@@ -271,6 +273,19 @@ position and then, if needed, the redo entries furthest away; the current state 
 With the snapshot strategy, states returned after undo/redo/goTo/clear are copies, so
 mutating them cannot change recorded history. (Treat state as immutable anyway: the object
 you `push()` becomes the current state as-is.)
+
+#### Switching strategy
+
+```typescript
+history.configure({ strategy: 'patch' })   // or history.setStrategy(createPatchStrategy())
+```
+
+Switching re-records the existing entries with the new strategy: undo/redo and positions
+keep working and entry ids, timestamps and metadata are kept. Each recorded state is
+rebuilt with the old strategy first; if that fails (for example a command that throws), the
+error is thrown and nothing changes. Entries converted to the command strategy become
+snapshot entries. `configure()` with the active strategy name does nothing and an unknown
+name throws. The `getStrategy()` type still reflects the strategy given to `createHistory()`.
 
 #### History Access
 

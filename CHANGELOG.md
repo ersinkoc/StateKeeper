@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`configure({ strategy })` did not switch the strategy**: it only changed the name
+  returned by `getOptions()`. It now switches the active strategy and re-records the existing
+  entries with it, so undo/redo keep working; ids, timestamps, metadata and the position are
+  kept. `setStrategy()` swapped the strategy without converting the entries, so undo/redo
+  afterwards threw (`Entry does not have patches`) or restored wrong states; it now converts
+  them too. If an entry cannot be rebuilt, the error is thrown and nothing changes. An
+  unknown strategy name throws.
+- **Command strategy after `setState()`**: a command executed on a state set with
+  `setState()` was recorded as a command and replayed on the recorded state, so redo/goTo
+  gave a different state than the one pushed (`{ count: 105 }` came back as `{ count: 6 }`).
+  Such a push is now recorded as a snapshot entry, as the patch strategy already records
+  against the recorded state.
+
 ## [1.2.1] - 2026-12-02
 
 ### Fixed

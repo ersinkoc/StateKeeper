@@ -13,11 +13,14 @@ import type {
   KernelEvent,
   KernelEventOf,
   Unsubscribe,
+  StrategyName,
 } from '../types'
 import { EventBus } from './event-bus'
 import { PluginRegistry } from './plugin-registry'
 import { HistoryStackManager } from './history-stack'
-import { SnapshotStrategy } from '../strategies/snapshot'
+import { SnapshotStrategy, createSnapshotStrategy } from '../strategies/snapshot'
+import { createCommandStrategy } from '../strategies/command'
+import { createPatchStrategy } from '../strategies/patch'
 
 /**
  * StateKeeper Kernel - Core history manager
@@ -105,10 +108,11 @@ export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implement
     }
 
     // Create history entry. After setState() the current state is not part of the
-    // recorded history; diff-based strategies must diff against the recorded state so
-    // that redo reproduces exactly the pushed state.
+    // recorded history. Strategies that replay entries (patch, command) must record the
+    // entry against the recorded state so that redo reproduces exactly the pushed state;
+    // a command executed on the detached state is then recorded as a snapshot entry.
     const recordedPrev =
-      this.detached && this.strategy.name === 'patch'
+      this.detached && this.strategy.name !== 'snapshot'
         ? this.stateAt(this.historyStack.getPosition())
         : prevState
     const entry = this.strategy.createEntry(modifiedState, recordedPrev, metadata)
@@ -364,7 +368,34 @@ export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implement
 
   setStrategy(strategy: Strategy<T>): void {
     this.checkDestroyed()
-    this.strategy = strategy
+    this.switchStrategy(strategy)
+    if (isStrategyName(strategy.name)) this.options.strategy = strategy.name
+  }
+
+  /**
+   * Make `next` the active strategy. Existing entries are re-recorded with it: every
+   * recorded state is rebuilt with the old strategy first (so a failing replay leaves
+   * the history untouched), then recorded again with the new one, keeping entry ids,
+   * timestamps, metadata and the position. Undo/redo keep working across the switch;
+   * entries converted to the command strategy become snapshot entries.
+   */
+  private switchStrategy(next: Strategy<T>): void {
+    const old = this.strategy
+    if (next === old) return
+
+    const rebuilt: HistoryEntry<T>[] = []
+    let prev = this.baseState
+    for (const entry of this.historyStack.getEntries()) {
+      const state = old.applyRedo(entry, prev)
+      const converted = next.createEntry(state, prev, entry.metadata)
+      converted.id = entry.id
+      converted.timestamp = entry.timestamp
+      rebuilt.push(converted)
+      prev = state
+    }
+
+    this.historyStack.restoreStack({ ...this.historyStack.getStack(), entries: rebuilt })
+    this.strategy = next
   }
 
   getStrategy(): S {
@@ -443,6 +474,11 @@ export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implement
 
   configure(options: Partial<KernelOptions<T>>): void {
     this.checkDestroyed()
+    const strategyName: unknown = options.strategy
+    if (strategyName !== undefined && !isStrategyName(strategyName)) {
+      const shown = typeof strategyName === 'string' ? strategyName : typeof strategyName
+      throw new Error(`Unknown strategy: ${shown}`)
+    }
 
     if (options.limit !== undefined) {
       this.options.limit = options.limit
@@ -464,6 +500,9 @@ export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implement
     }
 
     if (options.strategy !== undefined) {
+      if (options.strategy !== this.strategy.name) {
+        this.switchStrategy(createStrategy<T>(options.strategy))
+      }
       this.options.strategy = options.strategy
     }
 
@@ -514,6 +553,21 @@ export class StateKeeperKernel<T, S extends Strategy<T> = Strategy<T>> implement
     if (this.destroyed) {
       throw new Error('Cannot use destroyed kernel')
     }
+  }
+}
+
+function isStrategyName(name: unknown): name is StrategyName {
+  return name === 'snapshot' || name === 'command' || name === 'patch'
+}
+
+function createStrategy<T>(name: StrategyName): Strategy<T> {
+  switch (name) {
+    case 'command':
+      return createCommandStrategy<T>()
+    case 'patch':
+      return createPatchStrategy<T>()
+    default:
+      return createSnapshotStrategy<T>()
   }
 }
 

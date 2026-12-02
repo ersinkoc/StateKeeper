@@ -1,4 +1,4 @@
-import { createHistory, defineCommand } from '../../../src/index'
+import { createHistory, createPatchStrategy, defineCommand } from '../../../src/index'
 import type { KernelEvent, Plugin } from '../../../src/types'
 
 interface Counter {
@@ -342,6 +342,19 @@ describe('command strategy through createHistory', () => {
     expect(history.redo()).toEqual({ count: 3 })
     expect(history.redo()).toEqual({ count: 4 })
   })
+  it('records a command executed after setState() so that redo restores the pushed state', () => {
+    const history = createHistory({ initialState: { count: 0 }, strategy: 'command' })
+    const strategy = history.getStrategy()
+    history.push(strategy.execute(increment, 1, history.getState()))
+    history.setState({ count: 100 })
+    history.push(strategy.execute(increment, 5, history.getState()))
+
+    expect(history.getHistory().entries[1]!.command).toBeUndefined()
+    expect(history.undo()).toEqual({ count: 1 })
+    expect(history.redo()).toEqual({ count: 105 })
+    expect(history.goTo(1)).toEqual({ count: 105 })
+  })
+
 
   it('leaves position and state untouched when replay fails', () => {
     const history = createHistory({ initialState: { count: 0 }, strategy: 'command' })
@@ -479,5 +492,78 @@ describe('plugins', () => {
     history.push(4)
     expect(seen).toEqual([4])
     expect(history.getState()).toBe(4)
+  })
+})
+
+describe('switching strategy', () => {
+  const add = defineCommand<{ list: number[] }, number>({
+    name: 'add',
+    execute: (state, n) => ({ list: [...state.list, n] }),
+    undo: (state) => ({ list: state.list.slice(0, -1) }),
+  })
+  const strategies = ['snapshot', 'patch', 'command'] as const
+
+  for (const from of strategies) {
+    for (const to of strategies) {
+      it(`configure({ strategy: '${to}' }) after '${from}' keeps undo/redo working`, () => {
+        const history = createHistory({ initialState: { list: [] as number[] }, strategy: from })
+        const strategy = history.getStrategy() as {
+          execute?: (c: typeof add, n: number, s: { list: number[] }) => { list: number[] }
+        }
+        for (const n of [1, 2, 3]) {
+          history.push(
+            from === 'command'
+              ? strategy.execute!(add, n, history.getState())
+              : { list: [...history.getState().list, n] }
+          )
+        }
+        history.undo()
+        const ids = history.getHistory().entries.map((entry) => entry.id)
+
+        history.configure({ strategy: to })
+
+        expect(history.getStrategy().name).toBe(to)
+        expect(history.getHistory().entries.map((entry) => entry.id)).toEqual(ids)
+        expect(history.getState()).toEqual({ list: [1, 2] })
+        expect(history.redo()).toEqual({ list: [1, 2, 3] })
+        expect(history.goTo(-1)).toEqual({ list: [] })
+        expect(history.goTo(0)).toEqual({ list: [1] })
+      })
+    }
+  }
+
+  it('setStrategy() converts the entries too', () => {
+    const history = createHistory({ initialState: { list: [] as number[] } })
+    history.push({ list: [1] })
+    history.push({ list: [1, 2] })
+    history.setStrategy(createPatchStrategy())
+
+    expect(history.getOptions().strategy).toBe('patch')
+    expect(history.undo()).toEqual({ list: [1] })
+    expect(history.undo()).toEqual({ list: [] })
+    expect(history.redo()).toEqual({ list: [1] })
+  })
+
+  it('rejects an unknown name and leaves everything unchanged when replay fails', () => {
+    const history = createHistory({ initialState: { list: [] as number[] }, strategy: 'command' })
+    expect(() => history.configure({ strategy: 'bogus' as never })).toThrow(
+      'Unknown strategy: bogus'
+    )
+
+    let fail = false
+    const flaky = defineCommand<{ list: number[] }, number>({
+      name: 'flaky',
+      execute: (state, n) => {
+        if (fail) throw new Error('replay failed')
+        return { list: [...state.list, n] }
+      },
+      undo: (state) => state,
+    })
+    history.push(history.getStrategy().execute(flaky, 1, history.getState()))
+    fail = true
+
+    expect(() => history.configure({ strategy: 'patch' })).toThrow('replay failed')
+    expect(history.getStrategy().name).toBe('command')
+    expect(history.getOptions().strategy).toBe('command')
   })
 })
