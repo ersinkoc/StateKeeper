@@ -30,6 +30,24 @@ describe('keyboardShortcuts plugin', () => {
     history.destroy()
   })
 
+  it('works on non-Latin keyboard layouts through the physical key (was: ignored)', () => {
+    const history = createHistory({ initialState: 0, plugins: [keyboardShortcuts()] })
+    history.push(1)
+    history.push(2)
+
+    // Russian layout: Ctrl+Z reports key 'я' with code 'KeyZ'
+    const undo = press(window, { key: 'я', code: 'KeyZ', ctrlKey: true })
+    expect(history.getState()).toBe(1)
+    expect(undo.defaultPrevented).toBe(true)
+    press(window, { key: 'н', code: 'KeyY', ctrlKey: true })
+    expect(history.getState()).toBe(2)
+
+    // Latin layouts still match by character: AZERTY types 'w' on the physical Z key
+    press(window, { key: 'w', code: 'KeyZ', ctrlKey: true })
+    expect(history.getState()).toBe(2)
+    history.destroy()
+  })
+
   it('ignores keystrokes in editable elements unless configured otherwise', () => {
     const input = document.createElement('input')
     document.body.appendChild(input)

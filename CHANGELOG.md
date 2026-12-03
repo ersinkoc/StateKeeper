@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Keyboard shortcuts on non-Latin layouts**: `keyboardShortcuts()` (and `matchShortcut()`)
+  compared only `event.key`, which is the layout's character, so with a Russian, Greek,
+  Hebrew, ... layout Ctrl+Z (`key: 'я'`) and Ctrl+Y never triggered undo/redo. When the key is
+  not a Latin character, the physical key (`event.code`, e.g. `KeyZ`) is used instead. Latin
+  layouts still match by character, so AZERTY's Ctrl+Z is unchanged.
+
 ## [1.3.1] - 2026-12-02
 
 ## [1.3.0] - 2026-12-02

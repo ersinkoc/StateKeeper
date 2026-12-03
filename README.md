@@ -350,6 +350,7 @@ const history = createHistory({
       redo: ['ctrl+y', 'ctrl+shift+z', 'meta+shift+z'],
       ignoreInputs: true, // keystrokes in inputs/textareas/contenteditable are left alone
       preventDefault: true,
+      // letters/digits match by character; on non-Latin layouts (e.g. Russian) by physical key
       // target: someElement  (defaults to window; without window, e.g. SSR, it does nothing)
     }),
   ],

@@ -81,7 +81,14 @@ export function matchShortcut(
   if (event.metaKey !== definition.meta) return false
 
   // Check key
-  return eventKey === definition.key
+  if (eventKey === definition.key) return true
+
+  // Non-Latin layouts (Russian, Greek, Hebrew, ...) report the layout's character
+  // ('я' for Ctrl+Z); fall back to the physical key then. Latin layouts (incl. AZERTY)
+  // keep matching by character.
+  if (/^[\x20-\x7e]$/.test(eventKey) || typeof event.code !== 'string') return false
+  const physical = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(event.code)
+  return physical !== null && (physical[1] ?? physical[2])!.toLowerCase() === definition.key
 }
 
 /**
