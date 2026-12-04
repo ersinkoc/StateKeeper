@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-04
+
 ### Changed
 
 - **Class-instance state keeps its prototype**: `deepClone()`, used for snapshots and by the
@@ -248,6 +250,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+[1.3.2]: https://github.com/ersinkoc/StateKeeper/releases/tag/v1.3.2
 [1.3.1]: https://github.com/ersinkoc/StateKeeper/releases/tag/v1.3.1
 [1.3.0]: https://github.com/ersinkoc/StateKeeper/releases/tag/v1.3.0
 [1.2.1]: https://github.com/ersinkoc/StateKeeper/releases/tag/v1.2.1
