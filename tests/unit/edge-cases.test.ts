@@ -212,6 +212,29 @@ describe('strategy edge cases', () => {
     const entry = strategy.createEntry({ count: 1 }, { count: 0 }, { description: 'manual' })
     expect(entry.metadata).toEqual({ description: 'manual' })
   })
+
+  it.each(['snapshot', 'command', 'patch'] as const)(
+    'class-instance state keeps its prototype after undo/redo (%s strategy)',
+    (strategy) => {
+      class Point {
+        constructor(public x: number) {}
+        len(): number {
+          return Math.abs(this.x)
+        }
+      }
+      const history = createHistory({ initialState: new Point(0), strategy })
+      history.push(new Point(-1))
+      history.push(new Point(-2))
+
+      history.undo()
+      expect(history.getState()).toBeInstanceOf(Point)
+      expect(history.getState().len()).toBe(1)
+
+      history.redo()
+      expect(history.getState()).toBeInstanceOf(Point)
+      expect(history.getState().len()).toBe(2)
+    }
+  )
 })
 
 describe('JSON patch edge cases', () => {

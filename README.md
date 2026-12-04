@@ -274,6 +274,13 @@ With the snapshot strategy, states returned after undo/redo/goTo/clear are copie
 mutating them cannot change recorded history. (Treat state as immutable anyway: the object
 you `push()` becomes the current state as-is.)
 
+Copies are made with `deepClone()` (also exported). It keeps prototypes, so a state that is a
+class instance (or contains them) is still an instance of its class after undo/redo; its own
+enumerable properties are copied, but private `#fields` and symbol-keyed properties are not.
+Dates, RegExps, Maps, Sets, arrays, `ArrayBuffer`s, typed arrays, `DataView`s, errors,
+null-prototype objects and cycles are cloned; other built-in objects (boxed primitives,
+`Blob`, ...) are cloned with `structuredClone` when it can; functions are kept by reference.
+
 #### Switching strategy
 
 ```typescript

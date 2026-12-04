@@ -9,7 +9,7 @@ describe('deepClone', () => {
     expect(deepClone(undefined)).toBe(undefined)
   })
 
-  it('should use structuredClone when available', () => {
+  it('should clone plain objects', () => {
     const obj = { a: 1, b: { c: 2 } }
     const cloned = deepClone(obj)
 
@@ -116,17 +116,77 @@ describe('deepClone', () => {
     expect(cloned.self).toBe(cloned)
   })
 
-  it('should clone custom objects (note: structuredClone may not preserve prototypes)', () => {
-    class Custom {
-      value = 42
+  it('keeps the prototype of class instances, nested or not', () => {
+    class Point {
+      constructor(public x: number) {}
+      len(): number {
+        return Math.abs(this.x)
+      }
     }
 
-    const obj = new Custom()
-    const cloned = deepClone(obj)
+    const point = new Point(-3)
+    const cloned = deepClone(point)
+    expect(cloned).toBeInstanceOf(Point)
+    expect(cloned).not.toBe(point)
+    expect(cloned.len()).toBe(3)
 
-    // structuredClone doesn't preserve prototypes, but values are cloned
-    expect(cloned.value).toBe(42)
-    expect(cloned).not.toBe(obj)
+    const nested = deepClone({ points: [new Point(1)], byId: new Map([['a', new Point(2)]]) })
+    expect(nested.points[0]).toBeInstanceOf(Point)
+    expect(nested.byId.get('a')).toBeInstanceOf(Point)
+  })
+
+  it('keeps errors, subclasses of built-ins and null-prototype objects', () => {
+    class AppError extends Error {
+      code = 'E_APP'
+    }
+    class Registry extends Map<string, number> {}
+
+    const original = new AppError('failed')
+    // Non-enumerable, like the `cause` set by `new Error(message, { cause })`
+    Object.defineProperty(original, 'cause', {
+      value: { id: 1 },
+      writable: true,
+      configurable: true,
+    })
+    const error = deepClone(original)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.message).toBe('failed')
+    expect(error.code).toBe('E_APP')
+    expect((error as unknown as { cause: unknown }).cause).toEqual({ id: 1 })
+    expect(Object.keys(error)).toEqual(['code'])
+
+    const registry = deepClone(new Registry([['a', 1]]))
+    expect(registry).toBeInstanceOf(Registry)
+    expect(registry.get('a')).toBe(1)
+
+    const bare = Object.assign(Object.create(null) as Record<string, unknown>, { a: { b: 1 } })
+    const clonedBare = deepClone(bare)
+    expect(Object.getPrototypeOf(clonedBare)).toBeNull()
+    expect(clonedBare['a']).toEqual({ b: 1 })
+    expect(clonedBare['a']).not.toBe(bare['a'])
+  })
+
+  it('still clones what structuredClone handled: boxed primitives, shared buffers, holes, own __proto__ keys', () => {
+    const buffer = new Uint8Array([1, 2, 3, 4]).buffer
+    const source = {
+      boxed: Object(5) as number,
+      big: 10n,
+      buffer,
+      view: new Uint8Array(buffer, 1, 2),
+      // eslint-disable-next-line no-sparse-arrays -- the hole is what is being tested
+      sparse: [1, , 3],
+      json: JSON.parse('{"__proto__":{"polluted":true}}') as Record<string, unknown>,
+    }
+    const cloned = deepClone(source)
+    expect(cloned.boxed).toBeInstanceOf(Number)
+    expect(Number(cloned.boxed)).toBe(5)
+    expect(cloned.big).toBe(10n)
+    expect(cloned.view.buffer).toBe(cloned.buffer)
+    expect(cloned.buffer).not.toBe(buffer)
+    expect(Array.from(cloned.view)).toEqual([2, 3])
+    expect(1 in cloned.sparse).toBe(false)
+    expect(Object.getPrototypeOf(cloned.json)).toBe(Object.prototype)
+    expect(Object.keys(cloned.json)).toEqual(['__proto__'])
   })
 
   it('should handle mixed types', () => {

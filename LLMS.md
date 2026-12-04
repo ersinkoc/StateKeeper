@@ -721,14 +721,21 @@ const diff = strategy.createPatch(prevState, nextState)
 
 #### `deepClone<T>(value: T): T`
 
-Deep clones any value, handling special types and circular references.
+Deep clones any value, handling special types and circular references. Prototypes are
+kept, so class instances stay instances of their class.
 
 **Supported Types:**
-- Primitives (string, number, boolean, null, undefined)
+- Primitives (string, number, boolean, null, undefined, bigint)
 - Date, RegExp
-- Map, Set
-- ArrayBuffer, TypedArrays, DataView
-- Arrays, Objects
+- Map, Set (and subclasses of these and other built-ins)
+- ArrayBuffer, TypedArrays, DataView (views sharing a buffer still share the cloned buffer)
+- Arrays (holes kept), plain and null-prototype objects
+- Class instances: same prototype, own enumerable properties copied (private `#fields` and
+  symbol-keyed properties are not)
+- Errors (message, stack, cause and own properties)
+- Other built-in objects (boxed primitives, `Blob`, ...) via `structuredClone` when it can
+  clone them
+- Functions are kept by reference
 - Circular references
 
 ```typescript

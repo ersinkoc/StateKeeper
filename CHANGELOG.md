@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Class-instance state keeps its prototype**: `deepClone()`, used for snapshots and by the
+  command and patch strategies, tried `structuredClone` first, which turns class instances
+  into plain objects, so after undo/redo a `Point` state was no longer a `Point` (methods
+  gone). It now copies objects itself and keeps their prototype (own enumerable properties
+  are copied; private `#fields` are not). Dates, Maps, Sets, RegExps, arrays, typed arrays,
+  cycles, errors and null-prototype objects (which `structuredClone` gave `Object.prototype`)
+  are still cloned; other built-in objects such as boxed primitives or `Blob` still go
+  through `structuredClone`. Large plain states clone at least as fast as before.
+
 ### Fixed
 
 - **Keyboard shortcuts on non-Latin layouts**: `keyboardShortcuts()` (and `matchShortcut()`)
