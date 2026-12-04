@@ -41,7 +41,13 @@ export function createHistoryStore<T>(history: Kernel<T>): HistoryStore<T> {
     if (value === last) return
     last = value
     for (const subscriber of Array.from(subscribers)) {
-      if (subscribers.has(subscriber)) subscriber.run(value)
+      if (!subscribers.has(subscriber)) continue
+      // A throwing subscriber must not keep the others on a stale value
+      try {
+        subscriber.run(value)
+      } catch (error) {
+        console.error('[StateKeeper] Error in a history store subscriber:', error)
+      }
     }
   }
 

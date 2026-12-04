@@ -120,4 +120,37 @@ describe('keyboardShortcuts without a window', () => {
     history.destroy()
     expect(history.isDestroyed()).toBe(true)
   })
+
+  it('logs an error thrown during a shortcut instead of throwing from the listener', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const error = new Error('beforeUndo failed')
+      const target = new EventTarget()
+      const history = createHistory({
+        initialState: 0,
+        plugins: [
+          keyboardShortcuts({ target }),
+          {
+            name: 'veto',
+            version: '1.0.0',
+            type: 'optional',
+            install() {},
+            uninstall() {},
+            hooks: {
+              beforeUndo: () => {
+                throw error
+              },
+            },
+          },
+        ],
+      })
+      history.push(1)
+
+      expect(() => press(target, { key: 'z', ctrlKey: true })).not.toThrow()
+      expect(history.getState()).toBe(1)
+      expect(errors).toHaveBeenCalledWith('[StateKeeper] Error in keyboard shortcut:', error)
+    } finally {
+      errors.mockRestore()
+    }
+  })
 })

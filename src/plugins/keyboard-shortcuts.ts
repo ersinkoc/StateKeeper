@@ -57,12 +57,17 @@ export function keyboardShortcuts<T = unknown>(options: KeyboardShortcutsOptions
     if (ignoreInputs && isEditable(keyEvent.target)) return
 
     // Redo is checked first: "ctrl+shift+z" must not be taken as undo.
-    if (matchAnyShortcut(keyEvent, redoKeys)) {
-      if (preventDefault) keyEvent.preventDefault()
-      kernel.redo()
-    } else if (matchAnyShortcut(keyEvent, undoKeys)) {
-      if (preventDefault) keyEvent.preventDefault()
-      kernel.undo()
+    // Nobody can catch an error thrown here (e.g. by a plugin hook), so it is logged.
+    try {
+      if (matchAnyShortcut(keyEvent, redoKeys)) {
+        if (preventDefault) keyEvent.preventDefault()
+        kernel.redo()
+      } else if (matchAnyShortcut(keyEvent, undoKeys)) {
+        if (preventDefault) keyEvent.preventDefault()
+        kernel.undo()
+      }
+    } catch (error) {
+      console.error('[StateKeeper] Error in keyboard shortcut:', error)
     }
   }
 

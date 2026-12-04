@@ -126,7 +126,8 @@ const { state, canUndo, canRedo, push, undo, redo } = useHistory(history)
 ```
 
 The store implements the Svelte store contract directly (no `svelte` import needed) and
-only listens to the history while it has subscribers.
+only listens to the history while it has subscribers. A subscriber that throws on an update
+is logged with `console.error` and does not keep the other subscribers on the old value.
 
 ## 📖 Strategies
 
@@ -327,8 +328,8 @@ unsubscribe()
 Delivery rules:
 
 - Handlers run synchronously, in subscription order.
-- A handler that throws is logged with `console.error`; the other handlers still run and
-  the operation is not rolled back.
+- A handler that throws, or an async handler whose promise rejects, is logged with
+  `console.error`; the other handlers still run and the operation is not rolled back.
 - A handler subscribed while an event is being delivered receives only later events; a
   handler unsubscribed meanwhile is not called.
 - Events caused by a handler (for example calling `push()` from a `push` handler) are
@@ -367,6 +368,12 @@ const history = createHistory({
 Write your own by implementing the `Plugin<T>` interface (`name`, `version`, `type`,
 `install(kernel)`, `uninstall()`, optional `hooks` such as `beforePush`, `afterUndo`,
 `onStateChange`, and an optional `api` object).
+
+Errors thrown by your plugin code: `install()`, `uninstall()` and the `before*` hooks throw
+from the call that ran them (`register()`, `unregister()`, `push()`, `undo()`, `redo()`;
+`unregister()` removes the plugin before rethrowing). The `after*`, `onStateChange` and `onClear`
+hooks, `uninstall()` during `destroy()`, and a keyboard shortcut whose undo/redo throws are
+logged with `console.error` (`[StateKeeper]` prefix), like event handlers.
 
 Branching, persistence, compression, middleware and time-travel UI plugins are planned and
 not available yet.

@@ -45,8 +45,14 @@ export class PluginRegistry<T> {
       throw new Error(`Plugin "${name}" is not registered`)
     }
 
-    // Uninstall the plugin
-    plugin.uninstall()
+    // Uninstall the plugin. If uninstall() throws, the plugin (and its hooks) is
+    // still removed; the error is rethrown once the removal is complete.
+    let failure: { error: unknown } | undefined
+    try {
+      plugin.uninstall()
+    } catch (error) {
+      failure = { error }
+    }
 
     // Remove from registry
     this.plugins.delete(name)
@@ -57,6 +63,8 @@ export class PluginRegistry<T> {
       pluginName: name,
       timestamp: Date.now(),
     })
+
+    if (failure) throw failure.error
   }
 
   /**
@@ -127,11 +135,7 @@ export class PluginRegistry<T> {
   executeAfterPush(entry: HistoryEntry<T>): void {
     for (const plugin of this.plugins.values()) {
       if (plugin.hooks?.afterPush) {
-        try {
-          plugin.hooks.afterPush(entry)
-        } catch (error) {
-          console.error(`[StateKeeper] Error in afterPush hook for ${plugin.name}:`, error)
-        }
+        this.runHook(plugin, 'afterPush', () => plugin.hooks?.afterPush?.(entry))
       }
     }
   }
@@ -161,11 +165,7 @@ export class PluginRegistry<T> {
   executeAfterUndo(state: T, entry: HistoryEntry<T>): void {
     for (const plugin of this.plugins.values()) {
       if (plugin.hooks?.afterUndo) {
-        try {
-          plugin.hooks.afterUndo(state, entry)
-        } catch (error) {
-          console.error(`[StateKeeper] Error in afterUndo hook for ${plugin.name}:`, error)
-        }
+        this.runHook(plugin, 'afterUndo', () => plugin.hooks?.afterUndo?.(state, entry))
       }
     }
   }
@@ -195,11 +195,7 @@ export class PluginRegistry<T> {
   executeAfterRedo(state: T, entry: HistoryEntry<T>): void {
     for (const plugin of this.plugins.values()) {
       if (plugin.hooks?.afterRedo) {
-        try {
-          plugin.hooks.afterRedo(state, entry)
-        } catch (error) {
-          console.error(`[StateKeeper] Error in afterRedo hook for ${plugin.name}:`, error)
-        }
+        this.runHook(plugin, 'afterRedo', () => plugin.hooks?.afterRedo?.(state, entry))
       }
     }
   }
@@ -212,11 +208,7 @@ export class PluginRegistry<T> {
   executeOnStateChange(state: T, prevState: T): void {
     for (const plugin of this.plugins.values()) {
       if (plugin.hooks?.onStateChange) {
-        try {
-          plugin.hooks.onStateChange(state, prevState)
-        } catch (error) {
-          console.error(`[StateKeeper] Error in onStateChange hook for ${plugin.name}:`, error)
-        }
+        this.runHook(plugin, 'onStateChange', () => plugin.hooks?.onStateChange?.(state, prevState))
       }
     }
   }
@@ -227,12 +219,25 @@ export class PluginRegistry<T> {
   executeOnClear(): void {
     for (const plugin of this.plugins.values()) {
       if (plugin.hooks?.onClear) {
-        try {
-          plugin.hooks.onClear()
-        } catch (error) {
-          console.error(`[StateKeeper] Error in onClear hook for ${plugin.name}:`, error)
-        }
+        this.runHook(plugin, 'onClear', () => plugin.hooks?.onClear?.())
       }
+    }
+  }
+
+  /**
+   * Run a hook that nobody waits for: what it throws, or a promise it returns
+   * rejects with, is logged and the other plugins' hooks still run. Callers invoke
+   * the hook as `plugin.hooks?.name?.(...)` so it keeps `this`.
+   */
+  private runHook(plugin: Plugin<T>, name: string, run: () => unknown): void {
+    const report = (error: unknown) => {
+      console.error(`[StateKeeper] Error in ${name} hook for ${plugin.name}:`, error)
+    }
+    try {
+      const result = run()
+      if (result instanceof Promise) void result.catch(report)
+    } catch (error) {
+      report(error)
     }
   }
 

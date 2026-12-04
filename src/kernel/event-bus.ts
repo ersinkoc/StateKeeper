@@ -55,11 +55,16 @@ export class EventBus<T> {
     // only receive later events. Handlers unsubscribed meanwhile are skipped.
     for (const handler of Array.from(handlers)) {
       if (!handlers.has(handler)) continue
-      try {
-        handler(event)
-      } catch (error) {
-        // Log error but don't stop other handlers
+      // Log errors but don't stop other handlers; a promise an async handler returns
+      // is not awaited, but its rejection is logged the same way.
+      const report = (error: unknown) => {
         console.error(`[StateKeeper] Error in event handler for ${event.type}:`, error)
+      }
+      try {
+        const result: unknown = handler(event)
+        if (result instanceof Promise) void result.catch(report)
+      } catch (error) {
+        report(error)
       }
     }
   }

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An async event handler or plugin hook (`afterPush`, `afterUndo`, `afterRedo`,
+  `onStateChange`, `onClear`) whose promise rejected caused an unhandled rejection. The
+  rejection is now logged with `console.error`, like an error thrown synchronously.
+- `unregister()` of a plugin whose `uninstall()` throws left the plugin registered: its hooks
+  kept running and no `plugin-unregistered` event was emitted. The plugin is now removed and
+  the event emitted before the error is rethrown.
+- `createHistoryStore()` (Svelte): a subscriber that threw stopped the remaining subscribers
+  from receiving the update, so they kept showing the old state. The error is now logged and
+  the other subscribers are still notified.
+- `keyboardShortcuts()`: an error thrown during a shortcut's undo/redo (for example by a
+  plugin's `beforeUndo` hook) escaped the `keydown` listener as an uncaught exception. It is
+  now logged with `console.error`.
+
 ## [1.3.2] - 2026-12-04
 
 ### Changed

@@ -49,4 +49,30 @@ describe('svelte adapter', () => {
     offB()
     offB()
   })
+
+  it('keeps notifying the other subscribers when one throws', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const error = new Error('subscriber failed')
+      const history = createHistory({ initialState: 0 })
+      const store = createHistoryStore(history)
+      let initial = true
+      store.subscribe(() => {
+        if (!initial) throw error
+        initial = false
+      })
+      const seen: number[] = []
+      store.subscribe((v) => seen.push(v.state))
+      history.push(1)
+      history.push(2)
+
+      expect(seen).toEqual([0, 1, 2])
+      expect(errors).toHaveBeenCalledWith(
+        '[StateKeeper] Error in a history store subscriber:',
+        error
+      )
+    } finally {
+      errors.mockRestore()
+    }
+  })
 })

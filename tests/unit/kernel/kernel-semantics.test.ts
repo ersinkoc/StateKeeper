@@ -507,6 +507,78 @@ describe('plugins', () => {
   })
 })
 
+describe('errors from user callbacks', () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  it('logs a promise rejected by an async handler or after-hook instead of leaving it unhandled', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const unhandled: unknown[] = []
+    const onUnhandled = (reason: unknown) => unhandled.push(reason)
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      const listenerError = new Error('listener failed')
+      const hookError = new Error('hook failed')
+      const history = createHistory({
+        initialState: 0,
+        plugins: [
+          {
+            name: 'async',
+            version: '1.0.0',
+            type: 'optional',
+            install() {},
+            uninstall() {},
+            hooks: { afterPush: () => Promise.reject(hookError) as unknown as void },
+          },
+        ],
+      })
+      const order: string[] = []
+      history.on('push', () => Promise.reject(listenerError) as unknown as void)
+      history.on('push', () => void order.push('next handler'))
+      history.push(1)
+      await tick()
+      await tick()
+
+      expect(order).toEqual(['next handler'])
+      expect(errors).toHaveBeenCalledWith(
+        '[StateKeeper] Error in event handler for push:',
+        listenerError
+      )
+      expect(errors).toHaveBeenCalledWith(
+        '[StateKeeper] Error in afterPush hook for async:',
+        hookError
+      )
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+      errors.mockRestore()
+    }
+  })
+
+  it('unregister() removes a plugin whose uninstall throws, then rethrows', () => {
+    const error = new Error('uninstall failed')
+    let hookCalls = 0
+    const history = createHistory({ initialState: 0 })
+    const events: string[] = []
+    history.on('plugin-unregistered', (event) => events.push(event.pluginName))
+    history.register({
+      name: 'broken',
+      version: '1.0.0',
+      type: 'optional',
+      install() {},
+      uninstall() {
+        throw error
+      },
+      hooks: { afterPush: () => void hookCalls++ },
+    })
+
+    expect(() => history.unregister('broken')).toThrow(error)
+    history.push(1)
+    expect(hookCalls).toBe(0)
+    expect(history.listPlugins()).toEqual([])
+    expect(events).toEqual(['broken'])
+  })
+})
+
 describe('switching strategy', () => {
   const add = defineCommand<{ list: number[] }, number>({
     name: 'add',
